@@ -1,0 +1,215 @@
+"""Phase 0 feasibility test: 12x12 ft room, JetBot, 2D RTX lidar, one camera, ROS 2.
+
+Publishes /clock, /scan and /rgb, drives from /cmd_vel (stops when nothing is received;
+spins in place instead with --spin) and prints FPS and real-time factor as "BENCH" lines.
+"""
+
+import argparse
+import math
+import time
+
+from isaacsim import SimulationApp
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--minutes", type=float, default=30.0)
+parser.add_argument("--no-camera", action="store_true")
+parser.add_argument("--spin", action="store_true", help="spin in place when idle (benchmark mode)")
+args, _ = parser.parse_known_args()
+
+app = SimulationApp({"headless": True, "renderer": "RealTimePathTracing"})
+
+import isaacsim.core.experimental.utils.app as app_utils
+
+app_utils.enable_extension("isaacsim.ros2.bridge")
+app.update()
+
+import omni.graph.core as og
+import omni.timeline
+import numpy as np
+import omni.usd
+import rclpy
+import usdrt.Sdf
+from geometry_msgs.msg import Twist
+from std_msgs.msg import Empty
+from isaacsim.core.experimental.objects import DomeLight
+from isaacsim.core.experimental.utils import stage as stage_utils
+from isaacsim.core.simulation_manager import SimulationManager
+from isaacsim.robot.experimental.wheeled_robots.controllers import DifferentialController
+from isaacsim.robot.experimental.wheeled_robots.robots import WheeledRobot
+from isaacsim.sensors.experimental.rtx import Lidar, LidarSensor
+from isaacsim.storage.native import get_assets_root_path
+from pxr import Gf, UsdGeom, UsdPhysics
+
+assets = get_assets_root_path()
+if assets is None:
+    raise RuntimeError("Could not reach the Isaac Sim asset server")
+
+stage_utils.set_stage_up_axis("Z")
+stage_utils.set_stage_units(meters_per_unit=1.0)
+stage = omni.usd.get_context().get_stage()
+
+
+def box(name, center, size):
+    """Add a static collision box (metres)."""
+    cube = UsdGeom.Cube.Define(stage, f"/World/Room/{name}")
+    cube.CreateSizeAttr(1.0)
+    api = UsdGeom.XformCommonAPI(cube)
+    api.SetTranslate(Gf.Vec3d(*center))
+    api.SetScale(Gf.Vec3f(*size))
+    UsdPhysics.CollisionAPI.Apply(cube.GetPrim())
+
+
+SIDE = 3.66  # 12 ft
+HALF = SIDE / 2
+box("floor", (0, 0, -0.05), (SIDE, SIDE, 0.1))
+box("wall_n", (0, HALF, 0.5), (SIDE, 0.1, 1.0))
+box("wall_s", (0, -HALF, 0.5), (SIDE, 0.1, 1.0))
+box("wall_e", (HALF, 0, 0.5), (0.1, SIDE, 1.0))
+box("wall_w", (-HALF, 0, 0.5), (0.1, SIDE, 1.0))
+box("bed", (-0.9, 0.7, 0.25), (1.5, 1.9, 0.5))
+box("table", (1.3, -1.2, 0.35), (0.8, 0.5, 0.7))
+box("cupboard", (1.45, 1.1, 0.5), (0.5, 1.0, 1.0))
+DomeLight("/World/DomeLight").set_intensities(800)
+
+robot = WheeledRobot(
+    paths="/World/Jetbot",
+    wheel_dof_names=["left_wheel_joint", "right_wheel_joint"],
+    usd_path=assets + "/Isaac/Robots_Multiphysics/NVIDIA/Jetbot/jetbot.usda",
+    positions=[0.3, -0.4, 0.05],
+)
+controller = DifferentialController(wheel_radius=0.03, wheel_base=0.1125)
+app.update()
+
+CHASSIS = "/World/Jetbot/chassis"
+if not stage.GetPrimAtPath(CHASSIS).IsValid():
+    found = [str(p.GetPath()) for p in stage.Traverse() if str(p.GetPath()).startswith("/World/Jetbot")]
+    raise RuntimeError(f"No prim at {CHASSIS}. JetBot prims: {found}")
+
+lidar = Lidar.create(path=f"{CHASSIS}/lidar", config="Example_Rotary_2D", tick_rate=10.0, translations=[[0.0, 0.0, 0.15]])
+prim = stage.GetPrimAtPath(lidar.paths[0])
+read = lambda name: prim.GetAttribute(f"omni:sensor:Core:{name}").Get()
+rate = float(read("scanRateBaseHz"))
+SimulationManager.setup_simulation(dt=1.0 / 60.0, device="cpu")
+app.update()
+sensor = LidarSensor(lidar, annotators=[])
+sensor.attach_writer(
+    "RtxLidarROS2PublishLaserScan",
+    topicName="scan",
+    frameId="base_scan",
+    horizontalFov=360.0,
+    horizontalResolution=360.0 * rate / int(read("patternFiringRateHz")),
+    depthRange=[float(read("nearRangeM")), float(read("farRangeM"))],
+    rotationRate=rate,
+    azimuthRange=[-180.0, 180.0],
+)
+
+keys = og.Controller.Keys
+og.Controller.edit(
+    {"graph_path": "/ClockGraph", "evaluator_name": "execution"},
+    {
+        keys.CREATE_NODES: [
+            ("Tick", "omni.graph.action.OnPlaybackTick"),
+            ("Time", "isaacsim.core.nodes.IsaacReadSimulationTime"),
+            ("Clock", "isaacsim.ros2.bridge.ROS2PublishClock"),
+        ],
+        keys.CONNECT: [
+            ("Tick.outputs:tick", "Clock.inputs:execIn"),
+            ("Time.outputs:simulationTime", "Clock.inputs:timeStamp"),
+        ],
+    },
+)
+
+if not args.no_camera:
+    camera = UsdGeom.Camera.Define(stage, f"{CHASSIS}/camera")
+    api = UsdGeom.XformCommonAPI(camera)
+    api.SetTranslate(Gf.Vec3d(0.08, 0.0, 0.08))
+    api.SetRotate((90, 0, -90), UsdGeom.XformCommonAPI.RotationOrderXYZ)  # look along +X
+    camera.CreateFocalLengthAttr(14.0)
+    camera.CreateClippingRangeAttr(Gf.Vec2f(0.02, 50.0))  # USD default near plane is 1 m: it clipped nearby walls
+    graph, _, _, _ = og.Controller.edit(
+        {
+            "graph_path": "/CameraGraph",
+            "evaluator_name": "push",
+            "pipeline_stage": og.GraphPipelineStage.GRAPH_PIPELINE_STAGE_ONDEMAND,
+        },
+        {
+            keys.CREATE_NODES: [
+                ("Tick", "omni.graph.action.OnTick"),
+                ("Product", "isaacsim.core.nodes.IsaacCreateRenderProduct"),
+                ("Rgb", "isaacsim.ros2.bridge.ROS2CameraHelper"),
+            ],
+            keys.CONNECT: [
+                ("Tick.outputs:tick", "Product.inputs:execIn"),
+                ("Product.outputs:execOut", "Rgb.inputs:execIn"),
+                ("Product.outputs:renderProductPath", "Rgb.inputs:renderProductPath"),
+            ],
+            keys.SET_VALUES: [
+                ("Product.inputs:cameraPrim", [usdrt.Sdf.Path(f"{CHASSIS}/camera")]),
+                ("Product.inputs:width", 640),
+                ("Product.inputs:height", 360),
+                ("Rgb.inputs:frameId", "camera"),
+                ("Rgb.inputs:topicName", "rgb"),
+                ("Rgb.inputs:type", "rgb"),
+            ],
+        },
+    )
+    og.Controller.evaluate_sync(graph)
+
+rclpy.init()
+node = rclpy.create_node("phase0_drive")
+IDLE = (0.0, 0.6) if args.spin else (0.0, 0.0)
+command = {"v": 0.0, "w": 0.0, "at": 0.0}
+
+
+def on_cmd(msg):
+    command.update(v=msg.linear.x, w=msg.angular.z, at=time.monotonic())
+
+
+node.create_subscription(Twist, "cmd_vel", on_cmd, 10)
+START = ([[0.3, -0.4, 0.05]], [[1.0, 0.0, 0.0, 0.0]])
+reset_requested = []
+node.create_subscription(Empty, "reset", lambda _: reset_requested.append(True), 10)
+
+app_utils.play()
+app_utils.update_app(steps=120)  # warm-up, excluded from the figures
+print("BENCH ready", flush=True)
+
+timeline = omni.timeline.get_timeline_interface()
+start = last_report = last_pose = time.monotonic()
+last_sim = timeline.get_current_time()
+frames, sim_elapsed = 0, 0.0
+while app.is_running() and time.monotonic() - start < args.minutes * 60:
+    rclpy.spin_once(node, timeout_sec=0.0)
+    now = time.monotonic()
+    live = now - command["at"] < 0.5
+    v, w = (command["v"], command["w"]) if live else IDLE
+    robot.apply_wheel_actions(controller.forward(np.array([v, w])))
+    if reset_requested:
+        reset_requested.clear()
+        try:
+            robot.set_world_poses(positions=START[0], orientations=START[1])
+            print("BENCH reset robot to start", flush=True)
+        except Exception as exc:  # keep the sim alive if the API differs
+            print(f"BENCH reset failed: {exc!r}", flush=True)
+    app.update()
+    frames += 1
+    sim_now = timeline.get_current_time()
+    sim_elapsed += max(sim_now - last_sim, 0.0)  # ignore timeline wrap-around
+    last_sim = sim_now
+    if now - last_pose >= 1.0:
+        last_pose = now
+        pos, quat = (a.numpy()[0] for a in robot.get_world_poses())
+        qw, qx, qy, qz = quat
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, 1 - 2 * (qx * qx + qy * qy)))))
+        outside = abs(pos[0]) > HALF or abs(pos[1]) > HALF
+        print(f"POSE x={pos[0]:.2f} y={pos[1]:.2f} z={pos[2]:.2f} tilt={tilt:.0f}deg{' OUTSIDE_ROOM' if outside else ''}", flush=True)
+    span = time.monotonic() - last_report
+    if span >= 10.0:
+        print(f"BENCH t={now - start:.0f}s fps={frames / span:.1f} rtf={sim_elapsed / span:.2f}", flush=True)
+        last_report, frames, sim_elapsed = time.monotonic(), 0, 0.0
+
+print("BENCH finished", flush=True)
+node.destroy_node()
+rclpy.shutdown()
+app_utils.stop()
+app.close()

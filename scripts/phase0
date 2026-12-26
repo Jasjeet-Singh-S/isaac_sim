@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs the Phase 0 test and records host RAM/VRAM and ROS topic rates in results/.
+# Usage: scripts/phase0 [--minutes N] [--no-camera]
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+out="$root/results/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$out"
+
+monitor() {
+    echo "time,vram_used_mib,gpu_util_pct,gpu_temp_c,ram_available_mib,swap_used_mib"
+    while true; do
+        gpu=$(nvidia-smi --query-gpu=memory.used,utilization.gpu,temperature.gpu --format=csv,noheader,nounits | tr -d ' ')
+        mem=$(awk '/^MemAvailable/{a=$2} /^SwapTotal/{t=$2} /^SwapFree/{f=$2} END{printf "%d,%d", a/1024, (t-f)/1024}' /proc/meminfo)
+        echo "$(date +%T),$gpu,$mem"
+        sleep 5
+    done
+}
+
+topics() {
+    until grep -q "BENCH ready" "$out/sim.log" 2>/dev/null; do sleep 5; done
+    "$root/scripts/dc" run --rm -T ros bash -c '
+        source /opt/ros/jazzy/setup.bash
+        ros2 topic list
+        for t in /clock /scan /rgb; do echo "== $t"; timeout 25 ros2 topic hz $t || true; done'
+}
+
+monitor >"$out/host.csv" &
+monitor_pid=$!
+topics >"$out/ros.log" 2>&1 &
+topics_pid=$!
+trap 'kill $monitor_pid $topics_pid 2>/dev/null || true' EXIT
+
+"$root/scripts/dc" run --rm -T isaac -c "cd /isaac-sim && ./python.sh /workspace/sim/phase0_bench.py --spin $*" 2>&1 |
+    tee "$out/sim.log" | grep --line-buffered -E "BENCH|\[Error\]|Traceback|Error:" || true
+
+grep -q "BENCH finished" "$out/sim.log" && echo "Run completed." || echo "Run did NOT complete; see $out/sim.log"
+echo "Results in $out"

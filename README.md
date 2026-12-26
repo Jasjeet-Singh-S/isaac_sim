@@ -1,0 +1,40 @@
+# Room-scale self-driving car in Isaac Sim
+
+A small self-driving robot car, developed in NVIDIA Isaac Sim and ROS 2 before any hardware is bought. It starts in one room, moves to a whole house, and is built only if both simulations go well.
+
+See [implementation.md](implementation.md) for the plan, decisions and current status.
+
+## Requirements
+
+- Linux with an NVIDIA RTX GPU and a recent driver
+- Docker with Compose and the NVIDIA Container Toolkit
+- About 40 GB of free disk for the container images
+
+Developed on EndeavourOS with an 8 GB RTX 4060 Laptop GPU and 16 GB of RAM, which is below NVIDIA's minimum for Isaac Sim.
+
+## License notice
+
+`docker/compose.yaml` sets `ACCEPT_EULA=Y`. Running the Isaac Sim container through it **accepts NVIDIA's Isaac Sim license**. Read the license before you run it.
+
+## Getting started
+
+```bash
+docker pull nvcr.io/nvidia/isaac-sim:6.2.0
+scripts/dc build ros
+
+scripts/sim      # terminal 1: simulator, headless
+scripts/rviz     # terminal 2: lidar and camera view (X11 or XWayland)
+scripts/teleop   # terminal 3: keyboard driving
+```
+
+`scripts/reset` returns the robot to its start, and `scripts/stop` stops the simulator and RViz. `scripts/phase0` runs the benchmark and writes logs to `results/`.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `docker/` | Compose file, ROS 2 image, DDS and RViz settings |
+| `sim/` | Isaac Sim scripts |
+| `scripts/` | Commands for running the project |
+
+`pyrightconfig.json` points editors at a local `.isaac-stubs/` folder of Isaac Sim's Python sources, used only for code navigation. That folder is not part of the repository.

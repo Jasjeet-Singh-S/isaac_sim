@@ -1,0 +1,3 @@
+#!/bin/sh
+# Put the robot back at its start position (simulator must be running).
+exec "$(dirname "$0")/dc" run --rm -T ros bash -c 'source /opt/ros/jazzy/setup.bash; ros2 topic pub --once /reset std_msgs/msg/Empty "{}"'

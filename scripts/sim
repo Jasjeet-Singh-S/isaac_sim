@@ -1,0 +1,3 @@
+#!/bin/sh
+# Start the Phase 0 simulator headless. Usage: scripts/sim [minutes]   (default 60; Ctrl+C or `scripts/stop` ends it)
+exec "$(dirname "$0")/dc" run --name roomcar-sim --rm -T isaac -c "cd /isaac-sim && ./python.sh /workspace/sim/phase0_bench.py --minutes ${1:-60}"

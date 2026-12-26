@@ -1,0 +1,93 @@
+name: roomcar
+
+x-ros-env: &ros-env
+  ROS_DOMAIN_ID: "0"
+  RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+  FASTRTPS_DEFAULT_PROFILES_FILE: /fastdds.xml
+
+services:
+  # One-shot: hands the cache volumes to the Isaac Sim container user (uid 1234).
+  volume-init:
+    image: ubuntu:24.04
+    command: chown -R 1234:1234 /v
+    volumes:
+      - cache-main:/v/cache-main
+      - cache-compute:/v/cache-compute
+      - cache-kit:/v/cache-kit
+      - logs:/v/logs
+      - config:/v/config
+      - data:/v/data
+      - pkg:/v/pkg
+      - hub:/v/hub
+      - results:/v/results
+
+  isaac:
+    image: nvcr.io/nvidia/isaac-sim:6.2.0
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    user: "1234:1234"
+    network_mode: host
+    gpus: all
+    entrypoint: ["bash"]
+    stdin_open: true
+    tty: true
+    environment:
+      <<: *ros-env
+      ACCEPT_EULA: "Y"
+      # Telemetry consent is optional; left off.
+      ROS_DISTRO: jazzy
+      LD_LIBRARY_PATH: /isaac-sim/exts/isaacsim.ros2.core/jazzy/lib
+    volumes:
+      - ./fastdds.xml:/fastdds.xml:ro
+      - ../sim:/workspace/sim:ro
+      - results:/workspace/results
+      - cache-main:/isaac-sim/.cache
+      - cache-compute:/isaac-sim/.nv/ComputeCache
+      - cache-kit:/isaac-sim/kit/cache
+      - logs:/isaac-sim/.nvidia-omniverse/logs
+      - config:/isaac-sim/.nvidia-omniverse/config
+      - data:/isaac-sim/.local/share/ov/data
+      - pkg:/isaac-sim/.local/share/ov/pkg
+      - hub:/var/cache/hub
+
+  ros:
+    build:
+      context: .
+      dockerfile: ros.Dockerfile
+    image: roomcar-ros:jazzy
+    network_mode: host
+    stdin_open: true
+    tty: true
+    environment: *ros-env
+    volumes:
+      - ./fastdds.xml:/fastdds.xml:ro
+
+  # RViz via XWayland, software rendering so it leaves the GPU to Isaac Sim.
+  rviz:
+    image: roomcar-ros:jazzy
+    user: "${UID:-1000}:${GID:-1000}"  # XWayland only accepts connections from the desktop user
+    network_mode: host
+    command: ["bash", "-c", "source /opt/ros/jazzy/setup.bash && rviz2 -d /rviz/phase0.rviz --ros-args -p use_sim_time:=true"]
+    environment:
+      <<: *ros-env
+      DISPLAY: ${DISPLAY:-:1}
+      HOME: /tmp
+      ROS_LOG_DIR: /tmp/ros_log
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - ./fastdds.xml:/fastdds.xml:ro
+      - ./rviz:/rviz:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix
+
+volumes:
+  cache-main:
+  cache-compute:
+  cache-kit:
+  logs:
+  config:
+  data:
+  pkg:
+  hub:
+  results:
