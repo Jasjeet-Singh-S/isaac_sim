@@ -88,6 +88,11 @@ if not stage.GetPrimAtPath(CHASSIS).IsValid():
 lidar = Lidar.create(path=f"{CHASSIS}/lidar", config="Example_Rotary_2D", tick_rate=10.0, translations=[[0.0, 0.0, 0.15]])
 prim = stage.GetPrimAtPath(lidar.paths[0])
 read = lambda name: prim.GetAttribute(f"omni:sensor:Core:{name}").Get()
+# The example config ignores anything closer than 1 m; use roughly the RPLIDAR C1's range (up to 12 m).
+prim.GetAttribute("omni:sensor:Core:nearRangeM").Set(0.10)  # 0.10: the JetBot body returns hits at ~0.085 m
+prim.GetAttribute("omni:sensor:Core:farRangeM").Set(12.0)
+# Defaults to 0.4 m, which appears to act as a second blind zone around the lidar.
+prim.GetAttribute("omni:sensor:Core:minDistBetweenEchosM").Set(0.05)
 rate = float(read("scanRateBaseHz"))
 SimulationManager.setup_simulation(dt=1.0 / 60.0, device="cpu")
 app.update()

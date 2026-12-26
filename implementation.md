@@ -36,6 +36,11 @@ This machine is below NVIDIA's minimum for Isaac Sim (16 GB GPU memory, 32 GB RA
 
 Jetson Orin Nano Super, RPLIDAR C1, SSD, a low-cost camera, microcontroller, motor driver, IMU, differential-drive chassis and battery. Rough budget: ₹40,000 to 60,000. Prices and stock need rechecking before purchase, as does Isaac ROS support on the Orin Nano.
 
+## Notes for Phase 1
+
+- Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
+- Check the simulated lidar's range and noise against the RPLIDAR C1 datasheet.
+
 ## Phase 0 so far
 
 Test scene: a box model of the room, NVIDIA's JetBot, an example 2D lidar and a 640x360 camera.
@@ -51,7 +56,7 @@ Test scene: a box model of the room, NVIDIA's JetBot, an example 2D lidar and a 
 
 Remaining:
 
-- [ ] Find out why the lidar scan looks fragmented in RViz (Nav2 needs a clean scan).
+- [x] Fix the fragmented lidar scan. The example lidar ignored everything closer than 1 m; the scan now matches the room geometry to within a few mm, down to at least 0.24 m.
 - [ ] Complete a 30-minute run, or decide the shorter run is enough.
 - [ ] Test a house-sized scene early, since GPU memory is the main risk for Phase 4.
 
