@@ -8,7 +8,7 @@ Two goals: a car that drives reliably, and learning Isaac Sim, Omniverse and rei
 
 | Phase | Work | Move on when | Status |
 |---|---|---|---|
-| 0. Feasibility | Add swap, install, run a sample robot with lidar, one camera and the ROS 2 bridge | Stable for 30 min, usable frame rate, memory to spare | In progress |
+| 0. Feasibility | Add swap, install, run a sample robot with lidar, one camera and the ROS 2 bridge | Stable for 30 min, usable frame rate, memory to spare | Done |
 | 1. Parts and robot model | Pick parts, then build the robot description (URDF to USD) with real dimensions, mass and sensor specs | Teleoperation and sensor topics work | Not started |
 | 2. Room | Measure and model walls and furniture with simple collision shapes | The map matches the room | Not started |
 | 3. Room driving | Mapping, localization, goal navigation, then moved chairs, clutter and sensor noise | e.g. at least 90% of 50 goals reached, no hard collisions | Not started |
@@ -38,10 +38,27 @@ Jetson Orin Nano Super, RPLIDAR C1, SSD, a low-cost camera, microcontroller, mot
 
 ## Notes for Phase 1
 
+Chassis chosen for the model: **Waveshare UGV02** (6 wheels, 4 driven, ESP32, IMU). Listed on Amazon.in by Robocraze at ₹22,141 (seen 2026-12-27); stock at other Indian sellers was poor, so confirm availability before Phase 5.
+
+| Property | Value | Source |
+|---|---|---|
+| Length x width | 252 x about 230 mm | [drawing](https://files.waveshare.com/upload/a/a0/UGV02_PDF.zip), [product page](https://www.waveshare.com/ugv02.htm) |
+| Top of rails / ground clearance | 94 mm / 25 mm | drawing |
+| Wheel diameter / tyre width | 80 mm / 42 mm | product page |
+| Track (left to right wheel centres) | about 175 mm | measured off the drawing |
+| Wheelbase (front to rear axle) | about 171 mm, middle axle halfway | measured off the drawing |
+| Motors | 4 x JGB37-520, 12 V, 1:30, 333 RPM no load, 3.5 kg.cm rated | [wiki](https://www.waveshare.com/wiki/UGV02) |
+| Commanded speed | up to 0.5 m/s per the wiki (product page says 1.3) | wiki |
+| Encoders | read on the front motors only; pulses per turn not published | wiki |
+| Weight without added parts | 2 kg (one seller says 3.4 kg) | product page |
+| Battery | 3 x 18650 (3S, about 9 to 12.6 V), cells not included | wiki |
+
+Still to confirm before buying: how to power the Jetson from the chassis battery, and the real weight.
+
 - Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
 - Check the simulated lidar's range and noise against the RPLIDAR C1 datasheet.
 
-## Phase 0 so far
+## Phase 0 results
 
 Test scene: a box model of the room, NVIDIA's JetBot, an example 2D lidar and a 640x360 camera.
 
@@ -54,19 +71,29 @@ Test scene: a box model of the room, NVIDIA's JetBot, an example 2D lidar and a 
 | Longest benchmark | about 9 minutes, stable |
 | Driving | keyboard control works, walls stop the robot |
 
-Remaining:
+Checklist:
 
 - [x] Fix the fragmented lidar scan. The example lidar ignored everything closer than 1 m; the scan now matches the room geometry to within a few mm, down to at least 0.24 m.
-- [ ] Complete a 30-minute run, or decide the shorter run is enough.
-- [ ] Test a house-sized scene early, since GPU memory is the main risk for Phase 4.
+- [x] Complete a 30-minute run, or decide the shorter run is enough. Shorter runs accepted.
+- [x] Test larger scenes early, since GPU memory is the main risk for Phase 4 (3-minute runs, below).
+
+| Scene | Average FPS | Peak GPU memory | Lowest free RAM |
+|---|---|---|---|
+| Single room (boxes) | 57 | 2.1 GB | 4.3 GB |
+| House (boxes, made-up layout) | 57 | 2.1 GB | 4.6 GB |
+| NVIDIA sample office (detailed) | 53 | 4.1 GB | 2.5 GB |
+
+Scene detail costs far more than floor area. The office's first load took about 15 minutes.
+
+The home is being renovated, so the larger target may be an office instead of the house.
 
 ## Running it
 
 | Command | What it does |
 |---|---|
-| `scripts/sim [minutes]` | Start the simulator (default 60) |
+| `scripts/sim [minutes] [--scene room\|house\|office]` | Start the simulator (default 60 minutes, room) |
 | `scripts/rviz` | View lidar and camera |
-| `scripts/teleop` | Drive with the keyboard (`i` forward, `,` reverse, `j`/`l` turn, `k` stop) |
+| `scripts/teleop` | Drive with the keyboard (`i` forward, `o` fast, `,` reverse, `j`/`l` turn, `k` stop) |
 | `scripts/reset` | Put the robot back at the start |
 | `scripts/stop` | Stop the simulator and RViz |
 | `scripts/phase0 [--minutes N]` | Run the benchmark and log to `results/` |
