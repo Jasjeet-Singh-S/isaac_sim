@@ -61,7 +61,8 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 
 - Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
 - Turning: with an effective track of 0.43 m, a 1 rad/s command gives about 0.92 rad/s, but 0.5 rad/s gives only about 0.29. Correct this with IMU feedback, and re-measure on the real car.
-- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, publish odometry, IMU and TF.
+- Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths (`ros/odom_math.py`) is a learning exercise. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
+- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, finish the odometry maths, then check mapping with `slam_toolbox`.
 
 - Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
 - Check the simulated lidar's range and noise against the RPLIDAR C1 datasheet.

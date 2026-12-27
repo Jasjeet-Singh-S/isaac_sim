@@ -62,6 +62,7 @@ services:
     environment: *ros-env
     volumes:
       - ./fastdds.xml:/fastdds.xml:ro
+      - ../ros:/ros:ro
 
   # RViz via XWayland, software rendering so it leaves the GPU to Isaac Sim.
   rviz:

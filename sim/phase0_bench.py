@@ -1,7 +1,7 @@
 """Phase 0 feasibility test: 12x12 ft room, UGV02 car, 2D RTX lidar, one camera, ROS 2.
 
 --scene picks the single room, a box house or NVIDIA's sample office.
-Publishes /clock, /scan and /rgb, drives from /cmd_vel (stops when nothing is received;
+Publishes /clock, /scan, /rgb, /joint_states, /imu and /ground_truth, drives from /cmd_vel (stops when nothing is received;
 spins in place instead with --spin) and prints FPS and real-time factor as "BENCH" lines.
 """
 
@@ -37,6 +37,8 @@ import rclpy
 import ugv02
 import usdrt.Sdf
 from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from sensor_msgs.msg import Imu, JointState
 from std_msgs.msg import Empty
 from isaacsim.asset.importer.urdf.impl import URDFImporter, URDFImporterConfig
 from isaacsim.core.experimental.objects import DomeLight
@@ -271,6 +273,49 @@ node.create_subscription(Twist, "cmd_vel", on_cmd, 10)
 START = ([[START_X, START_Y, ugv02.WHEEL_RADIUS + 0.005]], [[1.0, 0.0, 0.0, 0.0]])
 reset_requested = []
 node.create_subscription(Empty, "reset", lambda _: reset_requested.append(True), 10)
+wheel_pub = node.create_publisher(JointState, "joint_states", 10)
+imu_pub = node.create_publisher(Imu, "imu", 10)
+truth_pub = node.create_publisher(Odometry, "ground_truth", 10)
+FRONT_WHEELS = ["front_left_wheel_joint", "front_right_wheel_joint"]  # the real car only reads these encoders
+GYRO_BIAS, GYRO_NOISE = 0.003, 0.005  # rad/s; typical-looking guesses, not ICM20948 measurements
+rng = np.random.default_rng(1)
+encoder = {"raw": None, "total": np.zeros(2), "yaw": None, "time": None}
+
+
+def publish_car_state():
+    """Publish what the real car can sense (wheel angles, gyro), plus the true pose for scoring only."""
+    stamp = node.get_clock().now().to_msg()
+    now = SimulationManager.get_simulation_time()
+    stamp.sec, stamp.nanosec = int(now), int((now % 1) * 1e9)
+    names = list(robot.dof_names)
+    angles = robot.get_dof_positions().numpy()[0]
+    raw = np.array([angles[names.index(name)] for name in FRONT_WHEELS], dtype=float)
+    position, quat = (a.numpy()[0] for a in robot.get_world_poses())
+    qw, qx, qy, qz = (float(value) for value in quat)
+    yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+    if encoder["raw"] is not None:
+        # The simulator wraps joint angles to +/-2 pi; a real encoder keeps counting, so undo the wrap.
+        encoder["total"] += (raw - encoder["raw"] + 2 * math.pi) % (4 * math.pi) - 2 * math.pi
+        dt = now - encoder["time"]
+        if dt > 0:
+            # A real gyro integrates far faster than our frame rate, so use the average rate since last frame.
+            rate = math.atan2(math.sin(yaw - encoder["yaw"]), math.cos(yaw - encoder["yaw"])) / dt
+            imu = Imu()
+            imu.header.stamp, imu.header.frame_id = stamp, "base_link"
+            imu.angular_velocity.z = float(rate + GYRO_BIAS + rng.normal(0.0, GYRO_NOISE))
+            imu_pub.publish(imu)  # before the wheels, so the odometry node has the matching turn rate
+    encoder.update(raw=raw, yaw=yaw, time=now)
+    wheels = JointState()
+    wheels.header.stamp = stamp
+    wheels.name = FRONT_WHEELS
+    wheels.position = [float(value) for value in encoder["total"]]
+    wheel_pub.publish(wheels)
+    truth = Odometry()
+    truth.header.stamp, truth.header.frame_id = stamp, "world"
+    truth.pose.pose.position.x, truth.pose.pose.position.y = float(position[0]), float(position[1])
+    o = truth.pose.pose.orientation
+    o.w, o.x, o.y, o.z = (float(value) for value in quat)
+    truth_pub.publish(truth)
 
 app_utils.play()
 app_utils.update_app(steps=120)  # warm-up, excluded from the figures
@@ -295,6 +340,7 @@ while app.is_running() and time.monotonic() - start < args.minutes * 60:
         except Exception as exc:  # keep the sim alive if the API differs
             print(f"BENCH reset failed: {exc!r}", flush=True)
     app.update()
+    publish_car_state()
     frames += 1
     sim_now = timeline.get_current_time()
     sim_elapsed += max(sim_now - last_sim, 0.0)  # ignore timeline wrap-around

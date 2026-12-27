@@ -34,7 +34,8 @@ scripts/teleop   # terminal 3: keyboard driving
 | Path | Contents |
 |---|---|
 | `docker/` | Compose file, ROS 2 image, DDS and RViz settings |
-| `sim/` | Isaac Sim scripts |
+| `sim/` | Isaac Sim scripts and the car model |
+| `ros/` | ROS 2 code that will also run on the real car (see [ros/ODOMETRY.md](ros/ODOMETRY.md)) |
 | `scripts/` | Commands for running the project |
 
 `pyrightconfig.json` points editors at a local `.isaac-stubs/` folder of Isaac Sim's Python sources, used only for code navigation. That folder is not part of the repository.
