@@ -29,6 +29,7 @@ HELP = f"""
 
 
 def main():
+    """Read single keypresses and publish the matching speed on /cmd_vel until Ctrl+C."""
     rclpy.init()
     node = rclpy.create_node("car_teleop")
     pub = node.create_publisher(Twist, "cmd_vel", 10)

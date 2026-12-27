@@ -1,4 +1,4 @@
-"""Phase 0 feasibility test: 12x12 ft room, JetBot, 2D RTX lidar, one camera, ROS 2.
+"""Phase 0 feasibility test: 12x12 ft room, UGV02 car, 2D RTX lidar, one camera, ROS 2.
 
 --scene picks the single room, a box house or NVIDIA's sample office.
 Publishes /clock, /scan and /rgb, drives from /cmd_vel (stops when nothing is received;
@@ -7,6 +7,8 @@ spins in place instead with --spin) and prints FPS and real-time factor as "BENC
 
 import argparse
 import math
+import os
+import tempfile
 import time
 
 from isaacsim import SimulationApp
@@ -23,6 +25,8 @@ app = SimulationApp({"headless": True, "renderer": "RealTimePathTracing"})
 import isaacsim.core.experimental.utils.app as app_utils
 
 app_utils.enable_extension("isaacsim.ros2.bridge")
+for extension in ("omni.scene.optimizer.core", "isaacsim.robot.schema", "isaacsim.asset.importer.urdf"):
+    app_utils.enable_extension(extension)
 app.update()
 
 import omni.graph.core as og
@@ -30,9 +34,11 @@ import omni.timeline
 import numpy as np
 import omni.usd
 import rclpy
+import ugv02
 import usdrt.Sdf
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Empty
+from isaacsim.asset.importer.urdf.impl import URDFImporter, URDFImporterConfig
 from isaacsim.core.experimental.objects import DomeLight
 from isaacsim.core.experimental.utils import stage as stage_utils
 from isaacsim.core.simulation_manager import SimulationManager
@@ -67,6 +73,7 @@ def wall(name, x0, y0, x1, y1):
 
 
 def build_room():
+    """Build the 12 x 12 ft room with its furniture; return the car's start (x, y) and the room bounds."""
     side = 3.66  # 12 ft
     half = side / 2
     box("floor", (0, 0, -0.05), (side, side, 0.1))
@@ -93,6 +100,7 @@ def build_house():
     wall("outer_e", east, south, east, north)
 
     def with_doors(name, y, centres):
+        """Build a corridor wall at height y, leaving a doorway gap at each x in centres."""
         edges = [west] + [v for c in centres for v in (c - door / 2, c + door / 2)] + [east]
         for i in range(0, len(edges), 2):
             wall(f"{name}_{i // 2}", edges[i], y, edges[i + 1], y)
@@ -123,25 +131,61 @@ def build_office():
 print(f"BENCH scene={args.scene}", flush=True)
 DomeLight("/World/DomeLight").set_intensities(800)
 
+def import_car():
+    """Turn ugv02.urdf() into USD (rebuilt on every start, so edits to ugv02.py apply)."""
+    work = tempfile.mkdtemp(prefix="ugv02_")
+    path = os.path.join(work, "ugv02.urdf")
+    with open(path, "w") as handle:
+        handle.write(ugv02.urdf())
+    config = URDFImporterConfig()
+    config.urdf_path = path
+    config.usd_path = os.path.join(work, "usd")
+    config.merge_fixed_joints = False  # keep the sensor links to mount sensors on
+    config.fix_base = False
+    config.allow_self_collision = False
+    return URDFImporter(config).import_urdf()
+
+
+stage_utils.add_reference_to_stage(usd_path=import_car(), path="/World/Car")
+# The importer leaves the physics variant unselected, which would give shapes with no rigid bodies or joints.
+stage.GetPrimAtPath("/World/Car").GetVariantSet("Physics").SetVariantSelection("physx")
+app.update()
 robot = WheeledRobot(
-    paths="/World/Jetbot",
-    wheel_dof_names=["left_wheel_joint", "right_wheel_joint"],
-    usd_path=assets + "/Isaac/Robots_Multiphysics/NVIDIA/Jetbot/jetbot.usda",
-    positions=[START_X, START_Y, 0.05],
+    paths="/World/Car",
+    wheel_dof_names=ugv02.DRIVEN_WHEELS,
+    positions=[START_X, START_Y, ugv02.WHEEL_RADIUS + 0.005],
 )
-controller = DifferentialController(wheel_radius=0.03, wheel_base=0.1125)
+controller = DifferentialController(wheel_radius=ugv02.WHEEL_RADIUS, wheel_base=ugv02.EFFECTIVE_TRACK)
 app.update()
 
-CHASSIS = "/World/Jetbot/chassis"
-if not stage.GetPrimAtPath(CHASSIS).IsValid():
-    found = [str(p.GetPath()) for p in stage.Traverse() if str(p.GetPath()).startswith("/World/Jetbot")]
-    raise RuntimeError(f"No prim at {CHASSIS}. JetBot prims: {found}")
 
-lidar = Lidar.create(path=f"{CHASSIS}/lidar", config="Example_Rotary_2D", tick_rate=10.0, translations=[[0.0, 0.0, 0.15]])
+def car_prim(name):
+    """Find a link or joint of the imported car by name; raise with the list of car prims if absent."""
+    for prim in stage.Traverse():
+        if prim.GetName() == name and str(prim.GetPath()).startswith("/World/Car"):
+            return prim
+    found = [str(p.GetPath()) for p in stage.Traverse() if str(p.GetPath()).startswith("/World/Car")]
+    raise RuntimeError(f"No prim named {name}. Car prims: {found}")
+
+
+# Motors: velocity drives on the four driven wheels, the middle pair spins freely.
+for joint in ugv02.DRIVEN_WHEELS + ugv02.PASSIVE_WHEELS:
+    drive = UsdPhysics.DriveAPI.Apply(car_prim(joint), "angular")
+    driven = joint in ugv02.DRIVEN_WHEELS
+    drive.CreateStiffnessAttr(0.0)
+    drive.CreateDampingAttr(0.05 if driven else 0.0)
+    drive.CreateMaxForceAttr(ugv02.MOTOR_TORQUE if driven else 0.0)
+
+lidar_mount = str(car_prim("base_link").GetPath())
+camera_path = f"{str(car_prim('camera').GetPath())}/sensor"
+
+x, y, height, _ = ugv02.LIDAR_POS
+lidar = Lidar.create(path=f"{lidar_mount}/lidar", config="Example_Rotary_2D", tick_rate=10.0,
+                     translations=[[x, y, height - ugv02.WHEEL_RADIUS]])
 prim = stage.GetPrimAtPath(lidar.paths[0])
 read = lambda name: prim.GetAttribute(f"omni:sensor:Core:{name}").Get()
 # The example config ignores anything closer than 1 m; use roughly the RPLIDAR C1's range (up to 12 m).
-prim.GetAttribute("omni:sensor:Core:nearRangeM").Set(0.10)  # 0.10: the JetBot body returns hits at ~0.085 m
+prim.GetAttribute("omni:sensor:Core:nearRangeM").Set(0.05)
 prim.GetAttribute("omni:sensor:Core:farRangeM").Set(12.0)
 # Defaults to 0.4 m, which appears to act as a second blind zone around the lidar.
 prim.GetAttribute("omni:sensor:Core:minDistBetweenEchosM").Set(0.05)
@@ -177,9 +221,9 @@ og.Controller.edit(
 )
 
 if not args.no_camera:
-    camera = UsdGeom.Camera.Define(stage, f"{CHASSIS}/camera")
+    camera = UsdGeom.Camera.Define(stage, camera_path)
     api = UsdGeom.XformCommonAPI(camera)
-    api.SetTranslate(Gf.Vec3d(0.08, 0.0, 0.08))
+    api.SetTranslate(Gf.Vec3d(0.008, 0.0, 0.0))  # just in front of the camera body
     api.SetRotate((90, 0, -90), UsdGeom.XformCommonAPI.RotationOrderXYZ)  # look along +X
     camera.CreateFocalLengthAttr(14.0)
     camera.CreateClippingRangeAttr(Gf.Vec2f(0.02, 50.0))  # USD default near plane is 1 m: it clipped nearby walls
@@ -201,7 +245,7 @@ if not args.no_camera:
                 ("Product.outputs:renderProductPath", "Rgb.inputs:renderProductPath"),
             ],
             keys.SET_VALUES: [
-                ("Product.inputs:cameraPrim", [usdrt.Sdf.Path(f"{CHASSIS}/camera")]),
+                ("Product.inputs:cameraPrim", [usdrt.Sdf.Path(camera_path)]),
                 ("Product.inputs:width", 640),
                 ("Product.inputs:height", 360),
                 ("Rgb.inputs:frameId", "camera"),
@@ -219,11 +263,12 @@ command = {"v": 0.0, "w": 0.0, "at": 0.0}
 
 
 def on_cmd(msg):
+    """Store the latest /cmd_vel speed and turn rate, with the time it arrived."""
     command.update(v=msg.linear.x, w=msg.angular.z, at=time.monotonic())
 
 
 node.create_subscription(Twist, "cmd_vel", on_cmd, 10)
-START = ([[START_X, START_Y, 0.05]], [[1.0, 0.0, 0.0, 0.0]])
+START = ([[START_X, START_Y, ugv02.WHEEL_RADIUS + 0.005]], [[1.0, 0.0, 0.0, 0.0]])
 reset_requested = []
 node.create_subscription(Empty, "reset", lambda _: reset_requested.append(True), 10)
 
@@ -240,7 +285,8 @@ while app.is_running() and time.monotonic() - start < args.minutes * 60:
     now = time.monotonic()
     live = now - command["at"] < 0.5
     v, w = (command["v"], command["w"]) if live else IDLE
-    robot.apply_wheel_actions(controller.forward(np.array([v, w])))
+    left, right = np.asarray(controller.forward(np.array([v, w]))).reshape(-1)[:2]
+    robot.apply_wheel_actions(np.array([left, right, left, right]))  # front left/right, rear left/right
     if reset_requested:
         reset_requested.clear()
         try:
@@ -258,8 +304,9 @@ while app.is_running() and time.monotonic() - start < args.minutes * 60:
         pos, quat = (a.numpy()[0] for a in robot.get_world_poses())
         qw, qx, qy, qz = quat
         tilt = math.degrees(math.acos(max(-1.0, min(1.0, 1 - 2 * (qx * qx + qy * qy)))))
+        yaw = math.degrees(math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz)))
         outside = BOUNDS is not None and not (BOUNDS[0] <= pos[0] <= BOUNDS[1] and BOUNDS[2] <= pos[1] <= BOUNDS[3])
-        print(f"POSE x={pos[0]:.2f} y={pos[1]:.2f} z={pos[2]:.2f} tilt={tilt:.0f}deg{' OUTSIDE_ROOM' if outside else ''}", flush=True)
+        print(f"POSE x={pos[0]:.2f} y={pos[1]:.2f} z={pos[2]:.2f} yaw={yaw:.0f}deg tilt={tilt:.0f}deg{' OUTSIDE_ROOM' if outside else ''}", flush=True)
     span = time.monotonic() - last_report
     if span >= 10.0:
         print(f"BENCH t={now - start:.0f}s fps={frames / span:.1f} rtf={sim_elapsed / span:.2f}", flush=True)

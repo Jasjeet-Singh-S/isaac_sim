@@ -55,6 +55,14 @@ Chassis chosen for the model: **Waveshare UGV02** (6 wheels, 4 driven, ESP32, IM
 
 Still to confirm before buying: how to power the Jetson from the chassis battery, and the real weight.
 
+### Car model status
+
+`sim/ugv02.py` holds the model (dimensions, masses, motor limits, sensor positions) and replaces the JetBot.
+
+- Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
+- Turning: with an effective track of 0.43 m, a 1 rad/s command gives about 0.92 rad/s, but 0.5 rad/s gives only about 0.29. Correct this with IMU feedback, and re-measure on the real car.
+- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, publish odometry, IMU and TF.
+
 - Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
 - Check the simulated lidar's range and noise against the RPLIDAR C1 datasheet.
 
