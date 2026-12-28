@@ -1,11 +1,12 @@
-"""YOUR PART: the maths that turns sensor readings into the car's position.
+"""Odometry maths: turns wheel encoder and gyro readings into the car's position.
 
-Fill in the three functions marked TODO (see ODOMETRY.md), then run:
-
-    python3 ros/test_odometry.py
+Built up from many tiny steps: how far the wheels rolled, how much the car turned, and where that puts it.
+The turn comes from the gyro, not the wheels, because this car skids its wheels to turn. Errors slowly
+grow with distance, which is why mapping is needed to correct them.
 
 Nothing here uses ROS. Angles are in radians, distances in metres, times in seconds.
 x points forward from the start, y to the left, and a positive heading change is a left turn.
+Check with: python3 ros/test_odometry.py
 """
 
 import math
@@ -36,7 +37,8 @@ def update_pose(x, y, heading, distance, turn):
     x, y, heading: where the car was.
     distance: how far its centre moved during the step (negative in reverse).
     turn: how much the heading changed during the step.
-    The returned heading must stay between -pi and +pi.
+    The step is taken along the new heading (old heading + turn). The atan2 of sin and cos returns the
+    same direction wrapped to between -pi and +pi.
     """
     return (x + distance * math.cos(heading + turn),
             y + distance * math.sin(heading + turn),

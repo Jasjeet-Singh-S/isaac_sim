@@ -129,8 +129,6 @@ def main():
         rclpy.spin(OdometryNode())
     except KeyboardInterrupt:
         pass
-    except NotImplementedError:
-        print("Finish the TODOs in ros/odom_math.py first (python3 ros/test_odometry.py).")
 
 
 if __name__ == "__main__":

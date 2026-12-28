@@ -60,8 +60,8 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 `sim/ugv02.py` holds the model (dimensions, masses, motor limits, sensor positions) and replaces the JetBot.
 
 - Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
-- Turning: with an effective track of 0.43 m, a 1 rad/s command gives about 0.92 rad/s, but 0.5 rad/s gives only about 0.29. Correct this with IMU feedback, and re-measure on the real car.
-- Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths (`ros/odom_math.py`) is a learning exercise. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
+- Turning: the tyres skid, so a direct command under-delivers (0.2 rad/s gives about 0.01, 0.5 gives 0.32, 1.0 gives 0.92). `ros/turn_control.py` corrects this with gyro feedback (`scripts/turn`; maths in `ros/turn_math.py`) and brought all of these within 0.01 of the command in the simulator. Re-measure and re-tune on the real car.
+- Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths is in `ros/odom_math.py`. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
 - To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then navigation with Nav2.
 - Mapping: `slam_toolbox` (settings in `ros/slam.yaml`) ended three scripted laps of the simulated room 2 cm and 0.6 degrees off, where odometry alone was 71 cm and 36 degrees off. A drive that scraped furniture gave doubled walls.
 
@@ -106,10 +106,11 @@ The home is being renovated, so the larger target may be an office instead of th
 | `scripts/rviz [map]` | View lidar and camera, or the map being built |
 | `scripts/odom` | Run the odometry node |
 | `scripts/map` | Build a map with `slam_toolbox` |
+| `scripts/turn` | Run the turning controller (drive with `scripts/teleop turn`) |
 | `scripts/savemap [name]` | Save the map to `maps/` |
 | `scripts/teleop` | Drive with the keyboard (`i` forward, `o` fast, `,` reverse, `j`/`l` turn, `k` stop) |
 | `scripts/reset` | Put the robot back at the start |
-| `scripts/stop` | Stop the simulator, RViz, odometry and mapping |
+| `scripts/stop` | Stop the simulator, RViz, odometry, mapping and turning controller |
 | `scripts/phase0 [--minutes N]` | Run the benchmark and log to `results/` |
 
 Running the Isaac Sim container sets `ACCEPT_EULA=Y`, which accepts NVIDIA's Isaac Sim license.

@@ -1,4 +1,7 @@
 #!/bin/sh
 # Keyboard driving: i forward, o fast forward, , reverse, j/l turn, k stop. Keep this terminal focused.
+# scripts/teleop turn  drives through the turning controller (scripts/turn).
+topic=cmd_vel
+[ "$1" = turn ] && topic=cmd_vel_raw
 exec "$(dirname "$0")/dc" run --rm -v "$(cd "$(dirname "$0")" && pwd)/teleop.py:/teleop.py:ro" ros \
-    bash -c 'source /opt/ros/jazzy/setup.bash; exec python3 /teleop.py'
+    bash -c 'source /opt/ros/jazzy/setup.bash; exec python3 /teleop.py "$0"' "$topic"

@@ -29,10 +29,10 @@ HELP = f"""
 
 
 def main():
-    """Read single keypresses and publish the matching speed on /cmd_vel until Ctrl+C."""
+    """Read single keypresses and publish the matching speed until Ctrl+C (topic: first argument, else /cmd_vel)."""
     rclpy.init()
     node = rclpy.create_node("car_teleop")
-    pub = node.create_publisher(Twist, "cmd_vel", 10)
+    pub = node.create_publisher(Twist, sys.argv[1] if len(sys.argv) > 1 else "cmd_vel", 10)
     settings = termios.tcgetattr(sys.stdin)
     print(HELP)
     try:

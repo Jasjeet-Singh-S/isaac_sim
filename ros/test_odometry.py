@@ -24,16 +24,16 @@ def square_drive():
 
 
 CASES = {
-    "TODO 1  wheel_distance": [
+    "wheel_distance": [
         ("one full turn", lambda: wheel_distance(2 * math.pi, 0.0, 0.04), 0.25133),
         ("backwards", lambda: wheel_distance(1.0, 3.0, 0.04), -0.08),
         ("no movement", lambda: wheel_distance(5.0, 5.0, 0.04), 0.0),
     ],
-    "TODO 2  heading_change": [
+    "heading_change": [
         ("turning left", lambda: heading_change(1.0, 0.5), 0.5),
         ("turning right", lambda: heading_change(-2.0, 0.1), -0.2),
     ],
-    "TODO 3  update_pose": [
+    "update_pose": [
         ("straight ahead", lambda: update_pose(0, 0, 0, 1.0, 0.0), (1.0, 0.0, 0.0)),
         ("facing left (+y)", lambda: update_pose(1, 1, math.pi / 2, 0.5, 0.0), (1.0, 1.5, math.pi / 2)),
         ("reversing", lambda: update_pose(0, 0, 0, -0.3, 0.0), (-0.3, 0.0, 0.0)),
@@ -51,9 +51,7 @@ for title, cases in CASES.items():
             got = call()
             ok = close(got, want)
             detail = "" if ok else f"  expected {want}, got {got}"
-        except NotImplementedError:
-            ok, detail = False, "  not written yet"
-        except Exception as exc:  # show the learner what broke instead of stopping
+        except Exception as exc:  # show what broke instead of stopping
             ok, detail = False, f"  error: {exc!r}"
         failures += not ok
         print(f"  {'pass' if ok else 'FAIL'}  {name}{detail}")

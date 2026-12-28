@@ -50,7 +50,7 @@ If you restart the simulator or use `scripts/reset`, restart `scripts/odom` and 
 |---|---|
 | `docker/` | Compose file, ROS 2 image, DDS and RViz settings |
 | `sim/` | Isaac Sim scripts and the car model |
-| `ros/` | ROS 2 code that will also run on the real car (see [ros/ODOMETRY.md](ros/ODOMETRY.md)) |
+| `ros/` | ROS 2 code that will also run on the real car |
 | `maps/` | Saved maps |
 | `scripts/` | Commands for running the project |
 
