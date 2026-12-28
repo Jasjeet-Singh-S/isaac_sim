@@ -1,0 +1,5 @@
+#!/bin/sh
+# Save the current map to maps/NAME.png and maps/NAME.yaml (default name: room). scripts/map must be running.
+name=${1:-room}
+exec "$(dirname "$0")/dc" run --rm -T --user "$(id -u):$(id -g)" -e HOME=/tmp -e ROS_LOG_DIR=/tmp/ros_log ros \
+    bash -c 'source /opt/ros/jazzy/setup.bash; ros2 run nav2_map_server map_saver_cli -f "/maps/$0" --fmt png --ros-args -p use_sim_time:=true' "$name"

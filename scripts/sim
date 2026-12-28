@@ -1,5 +1,5 @@
 #!/bin/sh
-# Start the simulator headless. Usage: scripts/sim [minutes] [--scene room|house|office]   (default 60 min, room)
+# Start the simulator headless. Usage: scripts/sim [minutes] [--scene room|myroom|house|office]   (default 60 min, room)
 minutes=60
 case "$1" in [0-9]*) minutes=$1; shift ;; esac
 exec "$(dirname "$0")/dc" run --name roomcar-sim --rm -T isaac -c "cd /isaac-sim && ./python.sh /workspace/sim/phase0_bench.py --minutes $minutes $*"

@@ -27,7 +27,22 @@ scripts/rviz     # terminal 2: lidar and camera view (X11 or XWayland)
 scripts/teleop   # terminal 3: keyboard driving
 ```
 
-`scripts/reset` returns the robot to its start, and `scripts/stop` stops the simulator and RViz. `scripts/phase0` runs the benchmark and writes logs to `results/`.
+`scripts/sim --scene myroom` loads the model of the real room ([sim/myroom.py](sim/myroom.py)) instead of the box test room.
+
+`scripts/reset` returns the robot to its start, and `scripts/stop` stops the simulator, RViz, odometry and mapping. `scripts/phase0` runs the benchmark and writes logs to `results/`.
+
+## Mapping
+
+```bash
+scripts/sim         # terminal 1
+scripts/odom        # terminal 2: position estimate from encoders and gyro
+scripts/map         # terminal 3: slam_toolbox
+scripts/rviz map    # terminal 4: watch the map
+scripts/teleop      # terminal 5: drive slowly and avoid bumping into things
+scripts/savemap     # when the map looks right: writes maps/room.png and maps/room.yaml
+```
+
+If you restart the simulator or use `scripts/reset`, restart `scripts/odom` and `scripts/map` too.
 
 ## Layout
 
@@ -36,6 +51,7 @@ scripts/teleop   # terminal 3: keyboard driving
 | `docker/` | Compose file, ROS 2 image, DDS and RViz settings |
 | `sim/` | Isaac Sim scripts and the car model |
 | `ros/` | ROS 2 code that will also run on the real car (see [ros/ODOMETRY.md](ros/ODOMETRY.md)) |
+| `maps/` | Saved maps |
 | `scripts/` | Commands for running the project |
 
 `pyrightconfig.json` points editors at a local `.isaac-stubs/` folder of Isaac Sim's Python sources, used only for code navigation. That folder is not part of the repository.

@@ -1,6 +1,6 @@
 """Phase 0 feasibility test: 12x12 ft room, UGV02 car, 2D RTX lidar, one camera, ROS 2.
 
---scene picks the single room, a box house or NVIDIA's sample office.
+--scene picks the box test room, the real room (myroom.py), a box house or NVIDIA's sample office.
 Publishes /clock, /scan, /rgb, /joint_states, /imu and /ground_truth, drives from /cmd_vel (stops when nothing is received;
 spins in place instead with --spin) and prints FPS and real-time factor as "BENCH" lines.
 """
@@ -17,7 +17,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--minutes", type=float, default=30.0)
 parser.add_argument("--no-camera", action="store_true")
 parser.add_argument("--spin", action="store_true", help="spin in place when idle (benchmark mode)")
-parser.add_argument("--scene", choices=("room", "house", "office"), default="room")
+parser.add_argument("--scene", choices=("room", "myroom", "house", "office"), default="room")
 args, _ = parser.parse_known_args()
 
 app = SimulationApp({"headless": True, "renderer": "RealTimePathTracing"})
@@ -31,6 +31,7 @@ app.update()
 
 import omni.graph.core as og
 import omni.timeline
+import myroom
 import numpy as np
 import omni.usd
 import rclpy
@@ -89,6 +90,25 @@ def build_room():
     return (0.3, -0.4), (-half, half, -half, half)
 
 
+def build_myroom():
+    """Build the real room described in myroom.py."""
+    for part in myroom.parts():
+        shape = (UsdGeom.Cylinder if part.round else UsdGeom.Cube).Define(stage, f"/World/Room/{part.name}")
+        if part.round:
+            shape.CreateRadiusAttr(0.5)
+            shape.CreateHeightAttr(1.0)
+        else:
+            shape.CreateSizeAttr(1.0)
+        shape.CreateDisplayColorAttr([Gf.Vec3f(*part.color)])
+        api = UsdGeom.XformCommonAPI(shape)
+        api.SetTranslate(Gf.Vec3d(*part.center))
+        api.SetRotate((0.0, 0.0, part.yaw))
+        api.SetScale(Gf.Vec3f(*part.size))
+        if part.solid:
+            UsdPhysics.CollisionAPI.Apply(shape.GetPrim())
+    return myroom.to_world(*myroom.CAR_START), myroom.bounds()
+
+
 def build_house():
     """Made-up layout: 3 bedrooms, a corridor, then living and drawing rooms (each two bedrooms in area)."""
     west, east = -5.49, 5.49
@@ -129,7 +149,7 @@ def build_office():
     return (0.0, 0.0), None
 
 
-(START_X, START_Y), BOUNDS = {"room": build_room, "house": build_house, "office": build_office}[args.scene]()
+(START_X, START_Y), BOUNDS = {"room": build_room, "myroom": build_myroom, "house": build_house, "office": build_office}[args.scene]()
 print(f"BENCH scene={args.scene}", flush=True)
 DomeLight("/World/DomeLight").set_intensities(800)
 

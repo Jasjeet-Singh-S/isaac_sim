@@ -1,3 +1,8 @@
 #!/bin/sh
-# Open RViz (lidar + camera) on the desktop. Start scripts/sim first.
-exec env UID="$(id -u)" GID="$(id -g)" "$(dirname "$0")/dc" run --name roomcar-rviz --rm -T rviz
+# Open RViz on the desktop. Start scripts/sim first.
+# scripts/rviz       lidar and camera, centred on the car
+# scripts/rviz map   the map being built (needs scripts/odom and scripts/map)
+config=phase0
+[ "$1" = map ] && config=map
+exec env UID="$(id -u)" GID="$(id -g)" "$(dirname "$0")/dc" run --name roomcar-rviz --rm -T rviz \
+    bash -c "source /opt/ros/jazzy/setup.bash && exec rviz2 -d /rviz/$config.rviz --ros-args -p use_sim_time:=true"

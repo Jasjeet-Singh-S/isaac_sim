@@ -4,3 +4,5 @@ results/
 __pycache__/
 # hunkwise
 .vscode/hunkwise/
+# Photos of the real room: kept local
+room_pics/

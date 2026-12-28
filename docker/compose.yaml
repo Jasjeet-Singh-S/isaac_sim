@@ -63,6 +63,7 @@ services:
     volumes:
       - ./fastdds.xml:/fastdds.xml:ro
       - ../ros:/ros:ro
+      - ../maps:/maps
 
   # RViz via XWayland, software rendering so it leaves the GPU to Isaac Sim.
   rviz:

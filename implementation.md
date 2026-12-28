@@ -1,6 +1,6 @@
 # Implementation plan: room-scale self-driving car
 
-A small self-driving robot car, tested in NVIDIA Isaac Sim before any hardware is bought. It starts in one 12 x 12 ft room, moves to a whole house (about 1,000 sq ft, no stairs), and is built only if both simulations go well.
+A small self-driving robot car, tested in NVIDIA Isaac Sim before any hardware is bought. It starts in one room (182 x 160 in, about 15 x 13 ft), moves to a whole house (about 1,000 sq ft, no stairs), and is built only if both simulations go well.
 
 Two goals: a car that drives reliably, and learning Isaac Sim, Omniverse and reinforcement learning (RL).
 
@@ -9,9 +9,9 @@ Two goals: a car that drives reliably, and learning Isaac Sim, Omniverse and rei
 | Phase | Work | Move on when | Status |
 |---|---|---|---|
 | 0. Feasibility | Add swap, install, run a sample robot with lidar, one camera and the ROS 2 bridge | Stable for 30 min, usable frame rate, memory to spare | Done |
-| 1. Parts and robot model | Pick parts, then build the robot description (URDF to USD) with real dimensions, mass and sensor specs | Teleoperation and sensor topics work | Not started |
-| 2. Room | Measure and model walls and furniture with simple collision shapes | The map matches the room | Not started |
-| 3. Room driving | Mapping, localization, goal navigation, then moved chairs, clutter and sensor noise | e.g. at least 90% of 50 goals reached, no hard collisions | Not started |
+| 1. Parts and robot model | Pick parts, then build the robot description (URDF to USD) with real dimensions, mass and sensor specs | Teleoperation and sensor topics work | Done; sensor realism still to refine |
+| 2. Room | Measure and model walls and furniture with simple collision shapes | The map matches the room | Real room modelled (`--scene myroom`), not yet checked against measured heights or mapped |
+| 3. Room driving | Mapping, localization, goal navigation, then moved chairs, clutter and sensor noise | e.g. at least 90% of 50 goals reached, no hard collisions | Mapping works; navigation not started |
 | 4. House | Add rooms one at a time, with doorways and thresholds | Same bar across rooms | Not started |
 | 5. Build | Buy parts, bring up motors and sensors, calibrate, tune on the real floor | Same test on the real car | Not started |
 
@@ -62,7 +62,8 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 - Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
 - Turning: with an effective track of 0.43 m, a 1 rad/s command gives about 0.92 rad/s, but 0.5 rad/s gives only about 0.29. Correct this with IMU feedback, and re-measure on the real car.
 - Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths (`ros/odom_math.py`) is a learning exercise. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
-- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, finish the odometry maths, then check mapping with `slam_toolbox`.
+- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then navigation with Nav2.
+- Mapping: `slam_toolbox` (settings in `ros/slam.yaml`) ended three scripted laps of the simulated room 2 cm and 0.6 degrees off, where odometry alone was 71 cm and 36 degrees off. A drive that scraped furniture gave doubled walls.
 
 - Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
 - Check the simulated lidar's range and noise against the RPLIDAR C1 datasheet.
@@ -100,11 +101,15 @@ The home is being renovated, so the larger target may be an office instead of th
 
 | Command | What it does |
 |---|---|
-| `scripts/sim [minutes] [--scene room\|house\|office]` | Start the simulator (default 60 minutes, room) |
-| `scripts/rviz` | View lidar and camera |
+| `scripts/sim [minutes] [--scene room\|myroom\|house\|office]` | Start the simulator (default 60 minutes, room) |
+| `python3 sim/plan_view.py` | Draw the real room from above to `results/myroom_plan.png` |
+| `scripts/rviz [map]` | View lidar and camera, or the map being built |
+| `scripts/odom` | Run the odometry node |
+| `scripts/map` | Build a map with `slam_toolbox` |
+| `scripts/savemap [name]` | Save the map to `maps/` |
 | `scripts/teleop` | Drive with the keyboard (`i` forward, `o` fast, `,` reverse, `j`/`l` turn, `k` stop) |
 | `scripts/reset` | Put the robot back at the start |
-| `scripts/stop` | Stop the simulator and RViz |
+| `scripts/stop` | Stop the simulator, RViz, odometry and mapping |
 | `scripts/phase0 [--minutes N]` | Run the benchmark and log to `results/` |
 
 Running the Isaac Sim container sets `ACCEPT_EULA=Y`, which accepts NVIDIA's Isaac Sim license.
