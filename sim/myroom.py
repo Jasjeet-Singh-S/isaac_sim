@@ -19,7 +19,10 @@ THICK_WALL = 8
 DOOR_W = 28
 BED_W, BED_L = 70, 75
 SIDE_TABLE = 13
-BED_TO_TABLE, TABLE_TO_DOOR = 10, 6
+ALMIRAH_TO_BED = 27
+TABLE_TO_DOOR = 6
+# The widths along the bed wall add up to 6 in less than ROOM_W. The slack falls between the bed and the side
+# table (sketched as 10 in, 16 in here).
 DESK_W, DESK_D = 30, 21
 ROUND_D = 19
 ARMCHAIR = 23  # square
@@ -31,9 +34,10 @@ ARMCHAIR_RIGHT = (108, 18, -15)
 ROUND_TABLE = (76, 14)
 TUB_CHAIR = (162, 46, 180)
 
+BED_UNDERSIDE = 0.05  # measured: height of the bed legs (m)
+
 # Estimated heights (m)
 CEILING = 3.0
-BED_UNDERSIDE = 0.12  # matters most: decides whether the lidar sees the bed or only its legs
 
 CAR_START = (91, 60)  # open floor in the middle, facing right
 
@@ -141,8 +145,8 @@ def _almirah():
 
 def _bed():
     """Two single beds pushed together: a shared frame and mattress on eight legs, with headboard and cover."""
-    x1 = ROOM_W - DOOR_W - TABLE_TO_DOOR - SIDE_TABLE - BED_TO_TABLE
-    x0, foot_to_head = x1 - BED_W, ROOM_H - THICK_WALL
+    x0, foot_to_head = ALMIRAH_DEPTH + ALMIRAH_TO_BED, ROOM_H - THICK_WALL
+    x1 = x0 + BED_W
     y0 = foot_to_head - BED_L
     parts = [
         _slab("bed_frame", x0, y0, x1, foot_to_head, BED_UNDERSIDE, 0.34, DARK_WOOD),
