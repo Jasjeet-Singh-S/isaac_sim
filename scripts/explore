@@ -1,0 +1,15 @@
+#!/bin/sh
+# Map an area by itself: odometry, mapping, turning controller, Nav2 and the explorer. Start scripts/sim first.
+# Saves maps/NAME.png and .yaml (default name: explored) every 2 minutes and when done; watch with scripts/rviz nav.
+# When the explorer finishes (or gives up), the simulator and RViz are closed. "scripts/explore NAME keep" leaves them.
+# Do not run scripts/odom, scripts/map, scripts/turn, scripts/nav or scripts/teleop at the same time.
+name=${1:-explored}
+here=$(dirname "$0")
+flag="$here/../maps/.$name.done"
+rm -f "$flag"
+"$here/dc" run --name roomcar-explore --rm -T --user "$(id -u):$(id -g)" -e HOME=/tmp -e ROS_LOG_DIR=/tmp/ros_log ros \
+    bash -c 'source /opt/ros/jazzy/setup.bash; exec ros2 launch /ros/nav.launch.py slam:=True explore:=True name:="$0"' "$name"
+[ -f "$flag" ] || exit 0  # stopped by hand or crashed: leave everything running
+rm -f "$flag"
+echo "Map saved to maps/$name.png."
+[ "$2" = keep ] || "$here/stop"

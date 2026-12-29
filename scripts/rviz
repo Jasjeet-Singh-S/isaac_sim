@@ -5,5 +5,6 @@
 # scripts/rviz nav   click goals for the car (needs scripts/nav)
 config=phase0
 case "$1" in map|nav) config=$1 ;; esac
+docker --context default rm -f roomcar-rviz >/dev/null 2>&1  # a window that did not shut down properly
 exec env UID="$(id -u)" GID="$(id -g)" "$(dirname "$0")/dc" run --name roomcar-rviz --rm -T rviz \
     bash -c "source /opt/ros/jazzy/setup.bash && exec rviz2 -d /rviz/$config.rviz --ros-args -p use_sim_time:=true"

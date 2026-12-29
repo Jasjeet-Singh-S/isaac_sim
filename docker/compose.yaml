@@ -70,6 +70,7 @@ services:
     image: roomcar-ros:jazzy
     user: "${UID:-1000}:${GID:-1000}"  # XWayland only accepts connections from the desktop user
     network_mode: host
+    init: true  # so Ctrl+C reaches RViz and the container exits
     command: ["bash", "-c", "source /opt/ros/jazzy/setup.bash && rviz2 -d /rviz/phase0.rviz --ros-args -p use_sim_time:=true"]
     environment:
       <<: *ros-env

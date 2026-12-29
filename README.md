@@ -54,6 +54,16 @@ scripts/rviz nav             # terminal 3: choose "2D Goal Pose", then click and
 
 `scripts/nav` assumes the car is where mapping started (`scripts/reset` puts it there). Do not run `scripts/odom`, `scripts/turn` or `scripts/map` alongside it.
 
+## Mapping by itself
+
+```bash
+scripts/sim 180 --scene office   # terminal 1: minutes, so a large area has time
+scripts/explore office_auto      # terminal 2: drives to unexplored edges, saves maps/office_auto
+scripts/rviz nav                 # terminal 3: watch
+```
+
+The simulator is closed when exploring finishes (`scripts/explore NAME keep` leaves it open). Obstacles lower than the lidar (19 cm) are not seen and can trap the car.
+
 ## Layout
 
 | Path | Contents |

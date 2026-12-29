@@ -63,6 +63,7 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 - Turning: the tyres skid, so a direct command under-delivers (0.2 rad/s gives about 0.01, 0.5 gives 0.32, 1.0 gives 0.92). `ros/turn_control.py` corrects this with gyro feedback (`scripts/turn`; maths in `ros/turn_math.py`) and brought all of these within 0.01 of the command in the simulator. Re-measure and re-tune on the real car.
 - Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths is in `ros/odom_math.py`. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
 - To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then score navigation over many goals.
+- Exploring: `ros/explore.py` mapped the simulated room by itself and most of the sample office. In the office a chair base below the lidar trapped the car and the position estimate was lost. Backing out when stuck is added but **not yet verified**.
 - Navigation: Nav2 (settings in `ros/nav2.yaml`) reached 11 of 12 test goals over two runs in the simulated room; the miss timed out 15 cm short. The car sometimes hunts around near a goal.
 - Mapping: `slam_toolbox` (settings in `ros/slam.yaml`) ended three scripted laps of the simulated room 2 cm and 0.6 degrees off, where odometry alone was 71 cm and 36 degrees off. A drive that scraped furniture gave doubled walls.
 
@@ -108,6 +109,7 @@ The home is being renovated, so the larger target may be an office instead of th
 | `scripts/odom` | Run the odometry node |
 | `scripts/map` | Build a map with `slam_toolbox` |
 | `scripts/nav [map]` | Drive by itself on a saved map (odometry, turning controller and Nav2) |
+| `scripts/explore [name] [keep]` | Map an area by itself, then close the simulator (`keep` leaves it open) |
 | `scripts/turn` | Run the turning controller (drive with `scripts/teleop turn`) |
 | `scripts/savemap [name]` | Save the map to `maps/` |
 | `scripts/teleop` | Drive with the keyboard (`i` forward, `o` fast, `,` reverse, `j`/`l` turn, `k` stop) |
