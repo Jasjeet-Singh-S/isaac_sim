@@ -11,7 +11,7 @@ Two goals: a car that drives reliably, and learning Isaac Sim, Omniverse and rei
 | 0. Feasibility | Add swap, install, run a sample robot with lidar, one camera and the ROS 2 bridge | Stable for 30 min, usable frame rate, memory to spare | Done |
 | 1. Parts and robot model | Pick parts, then build the robot description (URDF to USD) with real dimensions, mass and sensor specs | Teleoperation and sensor topics work | Done; sensor realism still to refine |
 | 2. Room | Measure and model walls and furniture with simple collision shapes | The map matches the room | Real room modelled (`--scene myroom`), not yet checked against measured heights or mapped |
-| 3. Room driving | Mapping, localization, goal navigation, then moved chairs, clutter and sensor noise | e.g. at least 90% of 50 goals reached, no hard collisions | Mapping works; navigation not started |
+| 3. Room driving | Mapping, localization, goal navigation, then moved chairs, clutter and sensor noise | e.g. at least 90% of 50 goals reached, no hard collisions | Mapping and goal navigation work in the simulated real room; not yet scored |
 | 4. House | Add rooms one at a time, with doorways and thresholds | Same bar across rooms | Not started |
 | 5. Build | Buy parts, bring up motors and sensors, calibrate, tune on the real floor | Same test on the real car | Not started |
 
@@ -62,7 +62,8 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 - Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
 - Turning: the tyres skid, so a direct command under-delivers (0.2 rad/s gives about 0.01, 0.5 gives 0.32, 1.0 gives 0.92). `ros/turn_control.py` corrects this with gyro feedback (`scripts/turn`; maths in `ros/turn_math.py`) and brought all of these within 0.01 of the command in the simulator. Re-measure and re-tune on the real car.
 - Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths is in `ros/odom_math.py`. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
-- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then navigation with Nav2.
+- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then score navigation over many goals.
+- Navigation: Nav2 (settings in `ros/nav2.yaml`) reached 11 of 12 test goals over two runs in the simulated room; the miss timed out 15 cm short. The car sometimes hunts around near a goal.
 - Mapping: `slam_toolbox` (settings in `ros/slam.yaml`) ended three scripted laps of the simulated room 2 cm and 0.6 degrees off, where odometry alone was 71 cm and 36 degrees off. A drive that scraped furniture gave doubled walls.
 
 - Mount the lidar above every other part of the car. On the JetBot model its view is blocked by the body at two narrow angles behind.
@@ -103,14 +104,15 @@ The home is being renovated, so the larger target may be an office instead of th
 |---|---|
 | `scripts/sim [minutes] [--scene room\|myroom\|house\|office]` | Start the simulator (default 60 minutes, room) |
 | `python3 sim/plan_view.py` | Draw the real room from above to `results/myroom_plan.png` |
-| `scripts/rviz [map]` | View lidar and camera, or the map being built |
+| `scripts/rviz [map\|nav]` | View lidar and camera, the map being built, or click goals |
 | `scripts/odom` | Run the odometry node |
 | `scripts/map` | Build a map with `slam_toolbox` |
+| `scripts/nav [map]` | Drive by itself on a saved map (odometry, turning controller and Nav2) |
 | `scripts/turn` | Run the turning controller (drive with `scripts/teleop turn`) |
 | `scripts/savemap [name]` | Save the map to `maps/` |
 | `scripts/teleop` | Drive with the keyboard (`i` forward, `o` fast, `,` reverse, `j`/`l` turn, `k` stop) |
 | `scripts/reset` | Put the robot back at the start |
-| `scripts/stop` | Stop the simulator, RViz, odometry, mapping and turning controller |
+| `scripts/stop` | Stop the simulator, RViz, odometry, mapping, turning controller and navigation |
 | `scripts/phase0 [--minutes N]` | Run the benchmark and log to `results/` |
 
 Running the Isaac Sim container sets `ACCEPT_EULA=Y`, which accepts NVIDIA's Isaac Sim license.

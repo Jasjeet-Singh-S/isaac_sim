@@ -1,3 +1,3 @@
 #!/bin/sh
-# Stop the simulator, RViz, odometry, mapping and turning containers of this project (only those names).
-docker --context default stop -t 20 roomcar-sim roomcar-rviz roomcar-odom roomcar-map roomcar-turn 2>/dev/null
+# Stop the simulator, RViz, odometry, mapping, turning and navigation containers of this project (only those names).
+docker --context default stop -t 20 roomcar-sim roomcar-rviz roomcar-odom roomcar-map roomcar-turn roomcar-nav 2>/dev/null

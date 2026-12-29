@@ -1,0 +1,6 @@
+#!/bin/sh
+# Drive by itself: odometry, turning controller and Nav2 on a saved map (default: myroom). Start scripts/sim first.
+# Do not run scripts/odom, scripts/turn or scripts/map at the same time.
+name=${1:-myroom}
+exec "$(dirname "$0")/dc" run --name roomcar-nav --rm -T ros \
+    bash -c 'source /opt/ros/jazzy/setup.bash; exec ros2 launch /ros/nav.launch.py map:="/maps/$0.yaml"' "$name"

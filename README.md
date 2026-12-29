@@ -44,6 +44,16 @@ scripts/savemap     # when the map looks right: writes maps/room.png and maps/ro
 
 If you restart the simulator or use `scripts/reset`, restart `scripts/odom` and `scripts/map` too.
 
+## Driving by itself
+
+```bash
+scripts/sim --scene myroom   # terminal 1
+scripts/nav                  # terminal 2: odometry, turning controller and Nav2 on maps/myroom
+scripts/rviz nav             # terminal 3: choose "2D Goal Pose", then click and drag on the map
+```
+
+`scripts/nav` assumes the car is where mapping started (`scripts/reset` puts it there). Do not run `scripts/odom`, `scripts/turn` or `scripts/map` alongside it.
+
 ## Layout
 
 | Path | Contents |
