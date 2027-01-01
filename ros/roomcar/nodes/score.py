@@ -19,7 +19,7 @@ from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 
-import score_math
+from roomcar.core import score_math
 
 sys.path.insert(0, "/sim")  # the room's geometry, simulator only
 import myroom

@@ -1,4 +1,4 @@
-"""Notices when the car is stuck and marks the spot. Pure functions: python3 ros/test_stuck.py
+"""Notices when the car is stuck and marks the spot. Pure functions: pytest
 
 The lidar is used to decide, not the wheels: stuck wheels can spin and fool odometry, but if the car is
 not really moving, the scan stays the same. A car wriggling against an obstacle turns a little, which

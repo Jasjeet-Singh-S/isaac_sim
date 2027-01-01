@@ -1,6 +1,6 @@
 """Turns readings from the low distance sensors into obstacles worth remembering. Pure functions, no ROS.
 
-Check with: python3 ros/test_low_points.py
+Check with: pytest
 Points are (x, y, z) in the car's base_link frame, which sits at axle height above the floor.
 """
 

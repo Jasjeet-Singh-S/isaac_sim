@@ -1,6 +1,8 @@
 {
   "include": [
-    "sim"
+    "sim",
+    "ros",
+    "tests"
   ],
   "exclude": [
     ".isaac-stubs",
@@ -8,6 +10,8 @@
   ],
   "pythonVersion": "3.12",
   "extraPaths": [
+    "ros",
+    "sim",
     ".isaac-stubs/exts/isaacsim.app.about",
     ".isaac-stubs/exts/isaacsim.app.setup",
     ".isaac-stubs/exts/isaacsim.asset.exporter.urdf.ui",

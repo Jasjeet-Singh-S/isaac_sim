@@ -1,0 +1,4 @@
+# Run the tests with: pytest
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["ros"]  # so tests can `import roomcar`

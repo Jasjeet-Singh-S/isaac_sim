@@ -5,7 +5,7 @@ This is a PI controller with feed-forward: ask for the wanted rate, then push ha
 error now (kp) and to the error built up over time (ki), which closes the gap that kp alone leaves.
 
 Nothing here uses ROS. Turn rates are in rad/s (positive = left), times in seconds.
-Check with: python3 ros/test_turn.py
+Check with: pytest
 """
 
 

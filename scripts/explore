@@ -8,7 +8,7 @@ here=$(dirname "$0")
 flag="$here/../maps/.$name.done"
 rm -f "$flag"
 "$here/dc" run --name roomcar-explore --rm -T --user "$(id -u):$(id -g)" -e HOME=/tmp -e ROS_LOG_DIR=/tmp/ros_log ros \
-    bash -c 'source /opt/ros/jazzy/setup.bash; exec ros2 launch /ros/nav.launch.py slam:=True explore:=True name:="$0"' "$name"
+    bash -c 'source /opt/ros/jazzy/setup.bash; exec ros2 launch /ros/launch/nav.launch.py slam:=True explore:=True name:="$0"' "$name"
 [ -f "$flag" ] || exit 0  # stopped by hand or crashed: leave everything running
 rm -f "$flag"
 echo "Map saved to maps/$name.png."

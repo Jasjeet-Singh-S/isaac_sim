@@ -4,7 +4,7 @@ Reads   /joint_states (wheel angles), /imu
 Writes  /odom, TF odom -> base_link -> base_scan
 Compare /ground_truth (simulator only; printed next to the estimate, never used to compute it)
 
-The maths is in odom_math.py. Start with: scripts/odom
+The maths is in roomcar/core/odom_math.py. Start with: scripts/odom
 """
 
 import math
@@ -16,7 +16,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import Imu, JointState
 from tf2_ros import StaticTransformBroadcaster, TransformBroadcaster
 
-from odom_math import heading_change, update_pose, wheel_distance
+from roomcar.core.odom_math import heading_change, update_pose, wheel_distance
 
 WHEEL_RADIUS = 0.040  # keep in step with sim/ugv02.py
 LIDAR_XYZ = (-0.060, 0.0, 0.150)  # lidar position relative to base_link (axle height)

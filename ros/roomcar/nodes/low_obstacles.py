@@ -20,7 +20,7 @@ from sensor_msgs_py import point_cloud2
 from std_msgs.msg import Header
 from tf2_ros import Buffer, TransformException, TransformListener
 
-import low_points
+from roomcar.core import low_points
 
 HITS_NEEDED = 3  # readings in the same spot before believing it
 

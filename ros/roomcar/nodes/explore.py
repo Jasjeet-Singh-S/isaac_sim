@@ -27,8 +27,7 @@ from sensor_msgs_py import point_cloud2
 from std_msgs.msg import Header
 from tf2_ros import Buffer, TransformException, TransformListener
 
-import frontiers
-import stuck
+from roomcar.core import frontiers, stuck
 
 GOAL_TIMEOUT = 120.0  # seconds before giving up on one goal
 SAVE_EVERY = 120.0  # seconds
@@ -63,7 +62,7 @@ class Explorer(Node):
         self.retreat = None  # (end time, speed) while backing out
         self.stuck_in_a_row = 0
         self.blocked = []  # points (x, y) on spots where the car got stuck
-        self.low = []  # points (x, y) of low obstacles, from ros/low_obstacles.py
+        self.low = []  # points (x, y) of low obstacles, from ros/roomcar/nodes/low_obstacles.py
         self.create_subscription(PointCloud2, "low_obstacles", self.on_low, 10)
         self.done = False
         self.interrupted = False  # the current goal was cancelled early: do not count its frontier as tried

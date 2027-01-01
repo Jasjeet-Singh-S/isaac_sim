@@ -1,7 +1,7 @@
 """Starts everything the car needs to drive itself: odometry, turning controller, localisation and Nav2.
 
 With slam:=True the saved map and AMCL are replaced by slam_toolbox, which builds the map while driving;
-explore:=True also starts ros/explore.py, which chooses the goals.
+explore:=True also starts ros/roomcar/nodes/explore.py, which chooses the goals.
 Speed commands flow: Nav2 -> cmd_vel_nav -> velocity smoother -> cmd_vel_raw -> turning controller -> cmd_vel.
 """
 
@@ -12,7 +12,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
 
-PARAMS = "/ros/nav2.yaml"
+PARAMS = "/ros/config/nav2.yaml"
 # (package, executable and node name, topic remappings)
 LOCALIZATION = [("nav2_map_server", "map_server", []), ("nav2_amcl", "amcl", [])]  # only with a saved map
 SERVERS = [
@@ -33,14 +33,14 @@ def lifecycle_manager(name, servers, **kwargs):
 def generate_launch_description():
     """List the nodes to start."""
     slam = LaunchConfiguration("slam")
-    nodes = [ExecuteProcess(cmd=["python3", "-u", f"/ros/{script}"], output="screen")
-             for script in ("odometry.py", "turn_control.py", "low_obstacles.py")]
-    nodes.append(ExecuteProcess(cmd=["python3", "-u", "/ros/explore.py", LaunchConfiguration("name")],
+    nodes = [ExecuteProcess(cmd=["python3", "-u", "-m", f"roomcar.nodes.{name}"], output="screen")
+             for name in ("odometry", "turn_control", "low_obstacles")]
+    nodes.append(ExecuteProcess(cmd=["python3", "-u", "-m", "roomcar.nodes.explore", LaunchConfiguration("name")],
                                 output="screen", condition=IfCondition(LaunchConfiguration("explore")),
                                 on_exit=Shutdown()))  # the explorer exits when there is nothing left to do
     nodes.append(IncludeLaunchDescription(
         PythonLaunchDescriptionSource("/opt/ros/jazzy/share/slam_toolbox/launch/online_async_launch.py"),
-        launch_arguments={"slam_params_file": "/ros/slam.yaml", "use_sim_time": "true"}.items(),
+        launch_arguments={"slam_params_file": "/ros/config/slam.yaml", "use_sim_time": "true"}.items(),
         condition=IfCondition(slam)))
     for package, name, remappings in LOCALIZATION + SERVERS:
         kwargs = {"condition": UnlessCondition(slam)} if (package, name, remappings) in LOCALIZATION else {}

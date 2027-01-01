@@ -59,7 +59,9 @@ services:
     network_mode: host
     stdin_open: true
     tty: true
-    environment: *ros-env
+    environment:
+      <<: *ros-env
+      PYTHONPATH: /ros  # so `python3 -m roomcar.nodes.NAME` works
     volumes:
       - ./fastdds.xml:/fastdds.xml:ro
       - ../ros:/ros:ro

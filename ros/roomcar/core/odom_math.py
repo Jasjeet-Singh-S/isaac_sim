@@ -6,7 +6,7 @@ grow with distance, which is why mapping is needed to correct them.
 
 Nothing here uses ROS. Angles are in radians, distances in metres, times in seconds.
 x points forward from the start, y to the left, and a positive heading change is a left turn.
-Check with: python3 ros/test_odometry.py
+Check with: pytest
 """
 
 import math

@@ -116,12 +116,12 @@ local_costmap:
         observation_sources: scan
         scan: {topic: /scan, data_type: "LaserScan", marking: true, clearing: true,
                raytrace_max_range: 6.0, obstacle_max_range: 4.0}
-      blocked_layer:  # spots where ros/explore.py got stuck; never cleared by the lidar, which looks over them
+      blocked_layer:  # spots where ros/roomcar/nodes/explore.py got stuck; never cleared by the lidar, which looks over them
         plugin: "nav2_costmap_2d::ObstacleLayer"
         observation_sources: blocked
         blocked: {topic: /blocked, data_type: "PointCloud2", marking: true, clearing: false,
                   max_obstacle_height: 1.0, obstacle_max_range: 100.0}
-      low_layer:  # things under the lidar, seen by the low distance sensors (ros/low_obstacles.py)
+      low_layer:  # things under the lidar, seen by the low distance sensors (ros/roomcar/nodes/low_obstacles.py)
         plugin: "nav2_costmap_2d::ObstacleLayer"
         observation_sources: low
         low: {topic: /low_obstacles, data_type: "PointCloud2", marking: true, clearing: false,
@@ -152,12 +152,12 @@ global_costmap:
         observation_sources: scan
         scan: {topic: /scan, data_type: "LaserScan", marking: true, clearing: true,
                raytrace_max_range: 6.0, obstacle_max_range: 4.0}
-      blocked_layer:  # spots where ros/explore.py got stuck; never cleared by the lidar, which looks over them
+      blocked_layer:  # spots where ros/roomcar/nodes/explore.py got stuck; never cleared by the lidar, which looks over them
         plugin: "nav2_costmap_2d::ObstacleLayer"
         observation_sources: blocked
         blocked: {topic: /blocked, data_type: "PointCloud2", marking: true, clearing: false,
                   max_obstacle_height: 1.0, obstacle_max_range: 100.0}
-      low_layer:  # things under the lidar, seen by the low distance sensors (ros/low_obstacles.py)
+      low_layer:  # things under the lidar, seen by the low distance sensors (ros/roomcar/nodes/low_obstacles.py)
         plugin: "nav2_costmap_2d::ObstacleLayer"
         observation_sources: low
         low: {topic: /low_obstacles, data_type: "PointCloud2", marking: true, clearing: false,

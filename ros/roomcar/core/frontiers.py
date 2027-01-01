@@ -1,7 +1,7 @@
 """Finds where to drive next when exploring: the edges between mapped floor and unexplored space.
 
 A "frontier" is a free cell next to an unknown one. Pure functions on the map grid, no ROS, so they can be
-tested on their own: python3 ros/test_frontiers.py
+tested on their own: pytest
 Grid values are those of a ROS OccupancyGrid: -1 unknown, 0 free, 100 occupied. Cells are (row, column).
 """
 

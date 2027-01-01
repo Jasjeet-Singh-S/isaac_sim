@@ -1,6 +1,6 @@
-"""Measurements for the navigation scoring test (ros/score.py). Pure functions, no ROS.
+"""Measurements for the navigation scoring test (ros/roomcar/nodes/score.py). Pure functions, no ROS.
 
-Check with: python3 ros/test_score.py
+Check with: pytest
 A "solid" is a footprint on the floor: (centre x, centre y, width, depth, yaw in radians, round).
 """
 

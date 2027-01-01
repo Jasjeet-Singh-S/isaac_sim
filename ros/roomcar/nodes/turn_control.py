@@ -3,7 +3,7 @@
 Reads   /cmd_vel_raw (what the driver or Nav2 wants), /imu
 Writes  /cmd_vel (what the motors are told)
 
-The maths is in turn_math.py. Start with: scripts/turn
+The maths is in roomcar/core/turn_math.py. Start with: scripts/turn
 """
 
 import time
@@ -13,7 +13,7 @@ from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import Imu
 
-from turn_math import turn_command, turn_error, update_integral
+from roomcar.core.turn_math import turn_command, turn_error, update_integral
 
 KP = 0.5  # push per rad/s of error right now
 KI = 2.0  # push per rad of error built up over time

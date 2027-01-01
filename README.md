@@ -64,13 +64,24 @@ scripts/rviz nav                 # terminal 3: watch
 
 The simulator is closed when exploring finishes (`scripts/explore NAME keep` leaves it open). Obstacles lower than the lidar (19 cm) are not seen and can trap the car.
 
+## Tests
+
+```bash
+pytest
+```
+
+Needs `pytest`, `numpy` and Pillow on your machine (Arch: `sudo pacman -S python-pytest`); no ROS or simulator.
+
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `docker/` | Compose file, ROS 2 image, DDS and RViz settings |
 | `sim/` | Isaac Sim scripts and the car model |
-| `ros/` | ROS 2 code that will also run on the real car |
+| `ros/roomcar/nodes/` | ROS 2 nodes that will also run on the real car |
+| `ros/roomcar/core/` | Their maths and logic, with no ROS imports |
+| `ros/launch/`, `ros/config/` | Launch file and Nav2 / mapping settings |
+| `tests/` | Tests for `ros/roomcar/core/` |
 | `maps/` | Saved maps |
 | `scripts/` | Commands for running the project |
 
