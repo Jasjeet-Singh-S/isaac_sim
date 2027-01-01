@@ -34,7 +34,7 @@ This machine is below NVIDIA's minimum for Isaac Sim (16 GB GPU memory, 32 GB RA
 
 ## Hardware (target build, bought in Phase 5)
 
-Jetson Orin Nano Super, RPLIDAR C1, SSD, a low-cost camera, microcontroller, motor driver, IMU, differential-drive chassis and battery. Rough budget: ₹40,000 to 60,000. Prices and stock need rechecking before purchase, as does Isaac ROS support on the Orin Nano.
+Jetson Orin Nano Super, RPLIDAR C1, SSD, a low-cost camera, three low distance sensors (VL53L5CX type), microcontroller, motor driver, IMU, differential-drive chassis and battery. Rough budget: ₹40,000 to 60,000. Prices and stock need rechecking before purchase, as does Isaac ROS support on the Orin Nano.
 
 ## Notes for Phase 1
 
@@ -62,8 +62,9 @@ Still to confirm before buying: how to power the Jetson from the chassis battery
 - Working: loads and sits level, drives forward and back, clean lidar (no hits on the car), camera.
 - Turning: the tyres skid, so a direct command under-delivers (0.2 rad/s gives about 0.01, 0.5 gives 0.32, 1.0 gives 0.92). `ros/turn_control.py` corrects this with gyro feedback (`scripts/turn`; maths in `ros/turn_math.py`) and brought all of these within 0.01 of the command in the simulator. Re-measure and re-tune on the real car.
 - Odometry: the simulator publishes front encoder angles, gyro (with assumed bias and noise) and the true pose for scoring. `ros/odometry.py` turns them into `/odom` and TF; its maths is in `ros/odom_math.py`. A test solution ended 9 cm and 6 degrees off after about 30 s of driving.
-- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, simulate the low distance sensors, then score navigation over many goals.
+- To do: match lidar rate and noise to the C1, choose the camera and set its field of view, then score navigation over many goals.
 - Exploring: `ros/explore.py` mapped the simulated room by itself and most of the sample office. In the office a chair base below the lidar trapped the car and the position estimate was lost. Backing out when stuck is added but **not yet verified**.
+- Low distance sensors: simulated (`sim/ugv02.py`, ray casts) and fed to Nav2 through `ros/low_obstacles.py`. A 3 cm bar was avoided in every test run. The sensor noise is a guess, so expect worse from real sensors. Not yet tried in the office.
 - Navigation: Nav2 (settings in `ros/nav2.yaml`) reached 11 of 12 test goals over two runs in the simulated room; the miss timed out 15 cm short. The car sometimes hunts around near a goal.
 - Mapping: `slam_toolbox` (settings in `ros/slam.yaml`) ended three scripted laps of the simulated room 2 cm and 0.6 degrees off, where odometry alone was 71 cm and 36 degrees off. A drive that scraped furniture gave doubled walls.
 

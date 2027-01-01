@@ -1,0 +1,8 @@
+#!/bin/sh
+# Score navigation: send many goals in your room and count arrivals, touches and stalls.
+# Start "scripts/sim --scene myroom" and "scripts/nav" first. Usage: scripts/score [goals] [label]
+here=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$here/results"
+exec "$here/scripts/dc" run --name roomcar-score --rm -T --user "$(id -u):$(id -g)" -e HOME=/tmp -e ROS_LOG_DIR=/tmp/ros_log \
+    -e PYTHONDONTWRITEBYTECODE=1 -v "$here/sim:/sim:ro" -v "$here/results:/results" ros \
+    bash -c 'source /opt/ros/jazzy/setup.bash; exec python3 -u /ros/score.py "$0" "$1"' "${1:-50}" "${2:-run}"

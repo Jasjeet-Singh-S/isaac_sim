@@ -40,7 +40,13 @@ JETSON_POS = (-0.060, 0.0, 0.112)
 JETSON_SIZE = (0.100, 0.079, 0.035)
 LIDAR_POS = (-0.060, 0.0, 0.190, 0.0)  # scan plane
 CAMERA_POS = (0.118, 0.0, 0.120, 0.0)
-TOF_POS = {  # low distance sensors for chair legs; data not simulated yet
+# Low distance sensors, for things the lidar looks over. Modelled on a VL53L5CX: 8 x 8 zones over 45 degrees,
+# so the lower rows look down at the floor ahead. Noise figures are guesses, not datasheet measurements.
+TOF_ZONES = 8
+TOF_FOV = math.radians(45)
+TOF_RANGE = 0.8  # metres; only nearby readings are used
+TOF_NOISE = (0.003, 0.01)  # metres, plus this fraction of the distance
+TOF_POS = {
     "tof_left": (0.124, 0.045, 0.060, math.radians(35)),
     "tof_front": (0.124, 0.0, 0.060, 0.0),
     "tof_right": (0.124, -0.045, 0.060, -math.radians(35)),
@@ -48,6 +54,14 @@ TOF_POS = {  # low distance sensors for chair legs; data not simulated yet
 
 DRIVEN_WHEELS = ["front_left_wheel_joint", "front_right_wheel_joint", "rear_left_wheel_joint", "rear_right_wheel_joint"]
 PASSIVE_WHEELS = ["middle_left_wheel_joint", "middle_right_wheel_joint"]
+
+
+def tof_rays():
+    """Every zone of the three sensors as (start, direction), both (x, y, height above floor) in the car's frame."""
+    step = TOF_FOV / TOF_ZONES
+    angles = [-TOF_FOV / 2 + step * (i + 0.5) for i in range(TOF_ZONES)]
+    return [((x, y, height), (math.cos(up) * math.cos(yaw + side), math.cos(up) * math.sin(yaw + side), math.sin(up)))
+            for x, y, height, yaw in TOF_POS.values() for side in angles for up in angles]
 
 
 def _inertial(mass, ixx, iyy, izz):

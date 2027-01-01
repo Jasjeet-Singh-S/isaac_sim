@@ -34,7 +34,7 @@ GOAL_TIMEOUT = 120.0  # seconds before giving up on one goal
 SAVE_EVERY = 120.0  # seconds
 SKIP_RADIUS = 0.4  # metres: do not return to a frontier this close to one already tried
 EMPTY_CHECKS = 8  # seconds without any frontier before declaring the map finished
-STUCK_AFTER = 20.0  # seconds with an unchanged lidar scan while trying to drive
+STUCK_AFTER = 30.0  # seconds with an unchanged lidar scan while trying to drive
 NO_PROGRESS_AFTER = 30.0  # seconds without going anywhere (turning and wriggling do not count)
 BACK_OUT = 0.3  # metres to retreat when stuck
 BACK_SPEED = 0.1  # m/s
@@ -63,8 +63,10 @@ class Explorer(Node):
         self.retreat = None  # (end time, speed) while backing out
         self.stuck_in_a_row = 0
         self.blocked = []  # points (x, y) on spots where the car got stuck
+        self.low = []  # points (x, y) of low obstacles, from ros/low_obstacles.py
+        self.create_subscription(PointCloud2, "low_obstacles", self.on_low, 10)
         self.done = False
-        self.interrupted = False  # the current goal was cancelled because the car got stuck
+        self.interrupted = False  # the current goal was cancelled early: do not count its frontier as tried
         self.create_subscription(LaserScan, "scan", self.on_scan, qos_profile_sensor_data)
         self.create_subscription(Twist, "cmd_vel_nav", self.on_nav_command, 10)
         self.drive = self.create_publisher(Twist, "cmd_vel_raw", 10)
@@ -84,6 +86,10 @@ class Explorer(Node):
     def on_scan(self, msg):
         """Keep the newest lidar scan."""
         self.scan = msg
+
+    def on_low(self, msg):
+        """Keep the newest list of low obstacles."""
+        self.low = [(float(p[0]), float(p[1])) for p in point_cloud2.read_points(msg, ("x", "y"))]
 
     def on_nav_command(self, msg):
         """Remember which way Nav2 is trying to drive."""
@@ -111,7 +117,7 @@ class Explorer(Node):
         cell = (int((robot[1] - info.origin.position.y) / info.resolution),
                 int((robot[0] - info.origin.position.x) / info.resolution))
         cell = (min(max(cell[0], 0), info.height - 1), min(max(cell[1], 0), info.width - 1))
-        for x, y in self.blocked:  # places the car got stuck count as walls
+        for x, y in self.blocked + self.low:  # stuck spots and low obstacles count as walls
             row = int((y - info.origin.position.y) / info.resolution)
             col = int((x - info.origin.position.x) / info.resolution)
             if 0 <= row < info.height and 0 <= col < info.width:
@@ -140,6 +146,7 @@ class Explorer(Node):
                 if gone or age > GOAL_TIMEOUT:  # already seen from here, or not getting there
                     self.goal.cancel_goal_async()
                     self.goal = None  # on_result picks up from here
+                    self.interrupted = gone  # what is left of that edge may still need a visit
             return
         found = self.candidates(robot)
         if found:
@@ -182,7 +189,7 @@ class Explorer(Node):
         if self.returning and not self.retreat:
             self.finish(f"Exploration finished{'' if ok else ' (could not get back to the start)'}.")
             return
-        if not self.interrupted:  # after getting stuck, try the same place again by another route
+        if not self.interrupted:  # only places actually reached, or failed to reach, are written off
             self.tried.append(self.target)
         self.interrupted = False
         self.target = self.goal = None

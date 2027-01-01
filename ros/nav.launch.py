@@ -34,7 +34,7 @@ def generate_launch_description():
     """List the nodes to start."""
     slam = LaunchConfiguration("slam")
     nodes = [ExecuteProcess(cmd=["python3", "-u", f"/ros/{script}"], output="screen")
-             for script in ("odometry.py", "turn_control.py")]
+             for script in ("odometry.py", "turn_control.py", "low_obstacles.py")]
     nodes.append(ExecuteProcess(cmd=["python3", "-u", "/ros/explore.py", LaunchConfiguration("name")],
                                 output="screen", condition=IfCondition(LaunchConfiguration("explore")),
                                 on_exit=Shutdown()))  # the explorer exits when there is nothing left to do

@@ -1,7 +1,7 @@
 """Phase 0 feasibility test: 12x12 ft room, UGV02 car, 2D RTX lidar, one camera, ROS 2.
 
 --scene picks the box test room, the real room (myroom.py), a box house or NVIDIA's sample office.
-Publishes /clock, /scan, /rgb, /joint_states, /imu and /ground_truth, drives from /cmd_vel (stops when nothing is received;
+Publishes /clock, /scan, /rgb, /joint_states, /imu, /tof and /ground_truth, drives from /cmd_vel (stops when nothing is received;
 spins in place instead with --spin) and prints FPS and real-time factor as "BENCH" lines.
 """
 
@@ -39,8 +39,10 @@ import ugv02
 import usdrt.Sdf
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import Imu, JointState
-from std_msgs.msg import Empty
+from omni.physx import get_physx_scene_query_interface
+from sensor_msgs.msg import Imu, JointState, PointCloud2
+from sensor_msgs_py import point_cloud2
+from std_msgs.msg import Empty, Header
 from isaacsim.asset.importer.urdf.impl import URDFImporter, URDFImporterConfig
 from isaacsim.core.experimental.objects import DomeLight
 from isaacsim.core.experimental.utils import stage as stage_utils
@@ -296,10 +298,48 @@ node.create_subscription(Empty, "reset", lambda _: reset_requested.append(True),
 wheel_pub = node.create_publisher(JointState, "joint_states", 10)
 imu_pub = node.create_publisher(Imu, "imu", 10)
 truth_pub = node.create_publisher(Odometry, "ground_truth", 10)
+tof_pub = node.create_publisher(PointCloud2, "tof", 10)
+TOF_RAYS = ugv02.tof_rays()
+scene_query = get_physx_scene_query_interface()
 FRONT_WHEELS = ["front_left_wheel_joint", "front_right_wheel_joint"]  # the real car only reads these encoders
 GYRO_BIAS, GYRO_NOISE = 0.003, 0.005  # rad/s; typical-looking guesses, not ICM20948 measurements
 rng = np.random.default_rng(1)
 encoder = {"raw": None, "total": np.zeros(2), "yaw": None, "time": None}
+
+
+def first_hit(origin, direction):
+    """Distance to the nearest solid that is not part of the car, or None within the sensor's range."""
+    distances = []
+
+    def collect(hit):
+        """Note a hit unless it is the car itself; True asks PhysX to keep reporting."""
+        if not str(hit.collision).startswith("/World/Car"):
+            distances.append(hit.distance)
+        return True
+
+    scene_query.raycast_all(origin, direction, ugv02.TOF_RANGE, collect)
+    return min(distances) if distances else None
+
+
+def publish_low_sensors():
+    """Publish what the three low distance sensors see, as points in the base_link frame."""
+    position, quat = (a.numpy()[0] for a in robot.get_world_poses())
+    qw, qx, qy, qz = (float(value) for value in quat)
+    yaw = math.atan2(2 * (qw * qz + qx * qy), 1 - 2 * (qy * qy + qz * qz))
+    c, s = math.cos(yaw), math.sin(yaw)
+    floor = float(position[2]) - ugv02.WHEEL_RADIUS
+    points = []
+    for (x, y, height), (dx, dy, dz) in TOF_RAYS:
+        origin = (float(position[0]) + c * x - s * y, float(position[1]) + s * x + c * y, floor + height)
+        distance = first_hit(origin, (c * dx - s * dy, s * dx + c * dy, dz))
+        if distance is None:
+            continue
+        distance += rng.normal(0.0, ugv02.TOF_NOISE[0] + ugv02.TOF_NOISE[1] * distance)
+        points.append((x + distance * dx, y + distance * dy, height - ugv02.WHEEL_RADIUS + distance * dz))
+    now = SimulationManager.get_simulation_time()
+    header = Header(frame_id="base_link")
+    header.stamp.sec, header.stamp.nanosec = int(now), int((now % 1) * 1e9)
+    tof_pub.publish(point_cloud2.create_cloud_xyz32(header, points))
 
 
 def publish_car_state():
@@ -361,6 +401,8 @@ while app.is_running() and time.monotonic() - start < args.minutes * 60:
             print(f"BENCH reset failed: {exc!r}", flush=True)
     app.update()
     publish_car_state()
+    if frames % 4 == 0:  # about 15 readings a second, like the real sensor
+        publish_low_sensors()
     frames += 1
     sim_now = timeline.get_current_time()
     sim_elapsed += max(sim_now - last_sim, 0.0)  # ignore timeline wrap-around

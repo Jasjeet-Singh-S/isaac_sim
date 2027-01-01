@@ -36,6 +36,15 @@ Visualization Manager:
       Color: 230; 60; 60
       Topic:
         Value: /local_costmap/published_footprint
+    - Class: rviz_default_plugins/PointCloud2
+      Name: Low obstacles
+      Enabled: true
+      Topic:
+        Value: /low_obstacles
+      Style: Flat Squares
+      Size (m): 0.04
+      Color Transformer: FlatColor
+      Color: 255; 80; 200
     - Class: rviz_default_plugins/Grid
       Name: Grid
       Enabled: true
