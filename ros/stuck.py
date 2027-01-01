@@ -23,11 +23,12 @@ def unmoved(before, now):
     return float(np.percentile(np.abs(before[both] - now[both]), 75)) < SAME
 
 
-def not_travelled(before, now, limit=0.05):
+def not_travelled(before, now, limit=0.15):
     """True if the car has not gone anywhere, even if it has turned.
 
     Turning shifts the readings to other directions but keeps the same set of distances, so the two scans
     are sorted before comparing. Driving somewhere changes the distances themselves.
+    The limit allows for the lidar sitting behind the car's centre: turning alone moves it up to 12 cm.
     """
     before, now = np.asarray(before, dtype=float), np.asarray(now, dtype=float)
     before, now = before[np.isfinite(before) & (before > 0)], now[np.isfinite(now) & (now > 0)]

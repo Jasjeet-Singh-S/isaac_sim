@@ -14,7 +14,7 @@ assert not stuck.unmoved(scan, np.roll(scan, 10)), "turning 10 degrees is moveme
 assert not stuck.unmoved(scan, np.full(360, np.inf)), "an empty scan proves nothing"
 
 assert stuck.not_travelled(scan, np.roll(scan, 40) + rng.normal(0, 0.005, 360)), "turning on the spot"
-assert not stuck.not_travelled(scan, scan + 0.3 * np.cos(np.linspace(-math.pi, math.pi, 360)) + 0.1), "driving off"
+assert not stuck.not_travelled(scan, scan + 0.6 * np.cos(np.linspace(-math.pi, math.pi, 360)) + 0.1), "driving off"
 
 ranges = np.full(360, 3.0)  # angles -180..179 degrees: index 0 is straight behind, 180 straight ahead
 ranges[0], ranges[180] = 0.5, 0.2
